@@ -2,7 +2,7 @@
 font-family = Comic Code
 # font-family = JetBrains Mono NL
 font-size = 14
-theme = catppuccin-mocha
+# theme = catppuccin-mocha
 # font-thicken = true
 
 window-decoration = true
@@ -22,3 +22,4 @@ adjust-cell-height = 38%
 keybind = super+j=text:\x01\x54
 keybind = super+k=text:\x01\x54
 
+keybind = shift+enter=text:\x1b\r
