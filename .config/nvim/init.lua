@@ -14,7 +14,6 @@ vim.opt.rtp:prepend(lazypath)
 require("lazy").setup {
   spec = {
     { import = "plugins" },
-    { import = "plugins.languages" },
   },
   install = { colorscheme = { "gruvbox-material", "catppuccin", "tokyonight" } },
   change_detection = {
