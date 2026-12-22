@@ -1,0 +1,737 @@
+#!/usr/bin/env python3
+"""
+hop — Localized, zero-dependency tmux session & project switcher.
+Style A: Frameless Noir color-block TUI (flat square architecture).
+Supports:
+  - Interactive TUI inside tmux borderless popup (`display-popup -b none`) or raw terminal
+  - Modes: ^a all (tmux + zoxide) | ^t tmux | ^x zoxide | ^f find dirs | ^d kill session
+  - CLI:   hop | hop --tui | hop list [-t|-z|-f] | hop connect <name_or_path>
+"""
+
+import fcntl
+import os
+import re
+import select
+import shutil
+import signal
+import struct
+import subprocess
+import sys
+import termios
+import tty
+import unicodedata
+from dataclasses import dataclass
+from typing import List, Optional, Tuple
+
+HOME = os.path.expanduser("~")
+
+for extra_dir in (
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    os.path.join(HOME, ".local", "bin"),
+    os.path.join(HOME, ".cargo", "bin"),
+):
+    if os.path.isdir(extra_dir) and extra_dir not in os.environ.get("PATH", "").split(os.pathsep):
+        os.environ["PATH"] = extra_dir + os.pathsep + os.environ.get("PATH", "")
+
+
+@dataclass
+class Item:
+    kind: str       # "tmux" | "zoxide" | "dir"
+    target: str     # session name (if tmux) or absolute directory path
+    title: str      # primary text shown on left
+    meta: str = ""  # secondary metadata right-aligned
+    active: bool = False
+
+
+def char_width(ch: str) -> int:
+    if unicodedata.combining(ch):
+        return 0
+    if unicodedata.east_asian_width(ch) in ("W", "F"):
+        return 2
+    return 1
+
+
+def str_width(s: str) -> int:
+    return sum(char_width(c) for c in s)
+
+
+def truncate_width(s: str, max_w: int) -> str:
+    if str_width(s) <= max_w:
+        return s
+    if max_w <= 1:
+        return "…"
+    out = []
+    w = 0
+    for ch in s:
+        cw = char_width(ch)
+        if w + cw > max_w - 1:
+            break
+        out.append(ch)
+        w += cw
+    return "".join(out) + "…"
+
+
+def shorten_home(path: str) -> str:
+    if path == HOME:
+        return "~"
+    if path.startswith(HOME + os.sep):
+        return "~" + path[len(HOME):]
+    return path
+
+
+def sanitize_session_name(path: str, existing_paths: Optional[dict] = None) -> str:
+    norm = os.path.normpath(path)
+    base = os.path.basename(norm) or "root"
+    name = re.sub(r"[.:]", "_", base).lstrip("_") or base.replace(".", "_")
+    if existing_paths and name in existing_paths and os.path.normpath(existing_paths[name]) != norm:
+        parent = re.sub(r"[.:]", "_", os.path.basename(os.path.dirname(norm)))
+        if parent:
+            name = f"{parent}/{name}"
+    return name
+
+
+def current_tmux_session() -> str:
+    if not os.environ.get("TMUX"):
+        return ""
+    try:
+        out = subprocess.check_output(
+            ["tmux", "display-message", "-p", "#S"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        return out.strip()
+    except Exception:
+        return ""
+
+
+def get_tmux_items() -> List[Item]:
+    fmt = "#{session_last_attached}\t#{session_name}\t#{session_windows}\t#{session_attached}\t#{session_path}"
+    try:
+        out = subprocess.check_output(
+            ["tmux", "list-sessions", "-F", fmt],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+    except Exception:
+        return []
+
+    cur = current_tmux_session()
+    rows = []
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) < 5:
+            continue
+        ts_str, name, wins, attached, spath = parts[:5]
+        try:
+            ts = int(ts_str or "0")
+        except ValueError:
+            ts = 0
+        is_cur = (name == cur)
+        is_att = (attached != "0")
+        badge = "● " if is_cur else ("○ " if is_att else "")
+        short_p = shorten_home(spath) if spath else ""
+        meta = f"{badge}{wins}w" + (f" · {short_p}" if short_p else "")
+        rows.append((ts, is_cur, spath, Item(kind="tmux", target=name, title=name, meta=meta, active=is_cur)))
+
+    rows.sort(key=lambda r: (0 if not r[1] else 1, -r[0]) if len(rows) > 1 and cur else (-r[0],))
+    return [r[3] for r in rows]
+
+
+def get_zoxide_items() -> List[Item]:
+    if not shutil.which("zoxide"):
+        return []
+    try:
+        out = subprocess.check_output(
+            ["zoxide", "query", "-l"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+    except Exception:
+        return []
+
+    items = []
+    for line in out.splitlines():
+        p = line.strip()
+        if p and os.path.isdir(p):
+            items.append(Item(kind="zoxide", target=p, title=shorten_home(p), meta="zoxide"))
+    return items
+
+
+def get_find_items() -> List[Item]:
+    skip = {
+        ".Trash", "Library", "node_modules", ".git", ".cache",
+        ".npm", ".cargo", ".rustup", ".local", ".gradle", ".m2",
+    }
+    deep_roots = {"GitHub", "Projects", "Code", "Work", "Workspace", "src", "dev"}
+    found: List[str] = []
+
+    def scan(directory: str, depth: int, max_depth: int) -> None:
+        if depth > max_depth:
+            return
+        try:
+            with os.scandir(directory) as it:
+                entries = sorted(
+                    (e for e in it if e.is_dir(follow_symlinks=False) and e.name not in skip),
+                    key=lambda e: (e.name.startswith("."), e.name.lower()),
+                )
+        except OSError:
+            return
+        for entry in entries:
+            found.append(entry.path)
+            child_max = 3 if (depth == 1 and entry.name in deep_roots) else max_depth
+            if depth < child_max and not entry.name.startswith("."):
+                scan(entry.path, depth + 1, child_max)
+
+    scan(HOME, 1, 2)
+    return [Item(kind="dir", target=p, title=shorten_home(p), meta="dir") for p in found]
+
+
+def load_items(mode: str) -> List[Item]:
+    if mode == "tmux":
+        return get_tmux_items()
+    if mode == "zoxide":
+        return get_zoxide_items()
+    if mode == "find":
+        return get_find_items()
+
+    t_items = get_tmux_items()
+    existing_names = {it.target for it in t_items}
+    existing_paths = set()
+    try:
+        out = subprocess.check_output(
+            ["tmux", "list-sessions", "-F", "#{session_path}"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        for p in out.splitlines():
+            if p.strip():
+                existing_paths.add(os.path.normpath(p.strip()))
+    except Exception:
+        pass
+
+    z_items = get_zoxide_items()
+    if not z_items:
+        z_items = get_find_items()[:60]
+
+    merged = list(t_items)
+    for it in z_items:
+        norm = os.path.normpath(it.target)
+        derived = sanitize_session_name(norm)
+        if norm in existing_paths or derived in existing_names:
+            continue
+        merged.append(it)
+    return merged
+
+
+def fuzzy_score(query: str, text: str) -> Optional[int]:
+    if not query:
+        return 0
+    q = query.lower()
+    t = text.lower()
+    base = os.path.basename(t.rstrip("/"))
+
+    pos = -1
+    positions = []
+    for ch in q:
+        pos = t.find(ch, pos + 1)
+        if pos == -1:
+            return None
+        positions.append(pos)
+
+    score = 100
+    if base == q:
+        score += 500
+    elif base.startswith(q):
+        score += 350
+    elif q in base:
+        score += 240
+    elif q in t:
+        score += 140
+
+    prev = -2
+    for idx in positions:
+        if idx == prev + 1:
+            score += 25
+        if idx == 0 or t[idx - 1] in "/_- .":
+            score += 20
+        prev = idx
+
+    span = positions[-1] - positions[0] + 1
+    score -= span * 2
+    score -= len(t) // 4
+    return score
+
+
+def filter_items(items: List[Item], query: str) -> List[Item]:
+    q = query.strip()
+    if not q:
+        return items
+    tokens = q.split()
+    scored: List[Tuple[int, int, Item]] = []
+    for idx, it in enumerate(items):
+        hay = f"{it.title} {it.meta}".strip()
+        total = 0
+        ok = True
+        for tok in tokens:
+            s = fuzzy_score(tok, it.title)
+            if s is None:
+                s = fuzzy_score(tok, hay)
+            if s is None:
+                ok = False
+                break
+            total += s
+        if ok:
+            if it.kind == "tmux":
+                total += 15
+            scored.append((total, -idx, it))
+    scored.sort(key=lambda r: (r[0], r[1]), reverse=True)
+    return [r[2] for r in scored]
+
+
+def connect_target(target: str, kind: str = "") -> int:
+    target = target.strip()
+    if not target:
+        return 0
+
+    expanded = os.path.expanduser(target)
+    existing_sessions = {}
+    try:
+        out = subprocess.check_output(
+            ["tmux", "list-sessions", "-F", "#{session_name}\t#{session_path}"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        for line in out.splitlines():
+            if "\t" in line:
+                n, p = line.split("\t", 1)
+                existing_sessions[n] = p
+            elif line.strip():
+                existing_sessions[line.strip()] = ""
+    except Exception:
+        pass
+
+    if kind == "tmux" or (target in existing_sessions and not os.path.isdir(expanded)):
+        session_name = target
+    elif os.path.isdir(expanded):
+        abs_dir = os.path.abspath(expanded)
+        if shutil.which("zoxide"):
+            subprocess.run(["zoxide", "add", abs_dir], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        session_name = None
+        for n, p in existing_sessions.items():
+            if p and os.path.normpath(p) == os.path.normpath(abs_dir):
+                session_name = n
+                break
+        if not session_name:
+            session_name = sanitize_session_name(abs_dir, existing_sessions)
+            if session_name not in existing_sessions:
+                subprocess.run(
+                    ["tmux", "new-session", "-d", "-s", session_name, "-c", abs_dir],
+                    check=True,
+                )
+    else:
+        session_name = sanitize_session_name(target)
+        if session_name not in existing_sessions:
+            subprocess.run(["tmux", "new-session", "-d", "-s", session_name], check=True)
+
+    if os.environ.get("TMUX"):
+        subprocess.run(["tmux", "switch-client", "-t", f"={session_name}"], check=True)
+        return 0
+    os.execvp("tmux", ["tmux", "attach-session", "-t", f"={session_name}"])
+    return 0
+
+
+def kill_tmux_session(name: str) -> None:
+    cur = current_tmux_session()
+    if name == cur:
+        others = [it.target for it in get_tmux_items() if it.target != cur]
+        if others:
+            subprocess.run(["tmux", "switch-client", "-t", f"={others[0]}"], stderr=subprocess.DEVNULL)
+    subprocess.run(["tmux", "kill-session", "-t", f"={name}"], stderr=subprocess.DEVNULL)
+
+
+# Dynamic Theme Loader (Reads `~/.config/themes/palettes.json` + `current`)
+def _load_theme_ansi():
+    import json
+    p = {
+        "crust": "#141413", "surface2": "#4d4c49", "overlay0": "#6e6d6a",
+        "subtext0": "#a3a29e", "text": "#e5e5e3", "green": "#98be8c",
+        "blue": "#82a4c2", "yellow": "#ccb382", "red": "#d07c7c",
+        "mantle": "#1d1c1b", "surface0": "#2b2a29", "primary": "#8c8c8c",
+    }
+    try:
+        tdir = os.path.join(HOME, ".config", "themes")
+        with open(os.path.join(tdir, "palettes.json"), encoding="utf-8") as f:
+            cat = json.load(f)
+        cur = cat.get("default", "graphite")
+        cpath = os.path.join(tdir, "current")
+        if os.path.isfile(cpath):
+            val = open(cpath, encoding="utf-8").read().strip()
+            if val in cat.get("themes", {}):
+                cur = val
+        p.update(cat["themes"][cur])
+    except Exception:
+        pass
+
+    def _fg(h):
+        h = h.lstrip("#")
+        return f"\x1b[38;2;{int(h[0:2],16)};{int(h[2:4],16)};{int(h[4:6],16)}m"
+
+    def _bg(h):
+        h = h.lstrip("#")
+        return f"\x1b[48;2;{int(h[0:2],16)};{int(h[2:4],16)};{int(h[4:6],16)}m"
+
+    return (
+        _fg(p.get("badge_fg", p["crust"])), _fg(p["surface2"]), _fg(p["overlay0"]), _fg(p["subtext0"]),
+        _fg(p["text"]), _fg(p["green"]), _fg(p["blue"]), _fg(p["yellow"]), _fg(p["red"]),
+        _bg(p["crust"]), _bg(p["mantle"]), _bg(p["surface0"]), _bg(p["primary"]), _bg(p["green"]),
+    )
+
+
+RESET = "\x1b[0m"
+BOLD = "\x1b[1m"
+(
+    FG_CRUST, FG_GHOST, FG_MUTED, FG_SUB, FG_TEXT, FG_GREEN, FG_BLUE, FG_YELLOW, FG_RED,
+    BG_CRUST, BG_MANTLE, BG_SURFACE0, BG_BLUE, BG_GREEN,
+) = _load_theme_ansi()
+
+
+def get_tty_size(fd: int) -> Tuple[int, int]:
+    try:
+        packed = fcntl.ioctl(fd, termios.TIOCGWINSZ, b"\x00" * 8)
+        rows, cols, _, _ = struct.unpack("HHHH", packed)
+        if rows > 0 and cols > 0:
+            return rows, cols
+    except Exception:
+        pass
+    sz = shutil.get_terminal_size((80, 24))
+    return sz.lines, sz.columns
+
+
+def read_key(fd: int) -> str:
+    b = os.read(fd, 1)
+    if not b:
+        return "ESC"
+    if b == b"\x1b":
+        if not select.select([fd], [], [], 0.025)[0]:
+            return "ESC"
+        out = bytearray()
+        first = os.read(fd, 1)
+        if first:
+            out.extend(first)
+            if first in (b"[", b"O"):
+                while len(out) < 16 and select.select([fd], [], [], 0.02)[0]:
+                    ch = os.read(fd, 1)
+                    if not ch:
+                        break
+                    out.extend(ch)
+                    if 0x40 <= ch[0] <= 0x7E:
+                        break
+        seq = bytes(out)
+        if seq in (b"[A", b"OA"):
+            return "UP"
+        if seq in (b"[B", b"OB"):
+            return "DOWN"
+        if seq == b"[Z":
+            return "SHIFT_TAB"
+        return "IGNORE"
+    if b in (b"\r", b"\n"):
+        return "ENTER"
+    if b == b"\t":
+        return "TAB"
+    if b in (b"\x7f", b"\x08"):
+        return "BACKSPACE"
+    if b == b"\x03":
+        return "CTRL_C"
+    if b == b"\x01":
+        return "CTRL_A"
+    if b == b"\x14":
+        return "CTRL_T"
+    if b == b"\x18":
+        return "CTRL_X"
+    if b == b"\x06":
+        return "CTRL_F"
+    if b == b"\x04":
+        return "CTRL_D"
+    if b in (b"\x0e", b"\x0a"):
+        return "DOWN"
+    if b in (b"\x10", b"\x0b"):
+        return "UP"
+    if b == b"\x15":
+        return "CTRL_U"
+    if b == b"\x17":
+        return "CTRL_W"
+
+    first = b[0]
+    extra = 1 if (first & 0xE0) == 0xC0 else (2 if (first & 0xF0) == 0xE0 else (3 if (first & 0xF8) == 0xF0 else 0))
+    buf = bytearray(b)
+    while extra > 0 and select.select([fd], [], [], 0.02)[0]:
+        chunk = os.read(fd, extra)
+        if not chunk:
+            break
+        buf.extend(chunk)
+        extra -= len(chunk)
+    try:
+        ch = bytes(buf).decode("utf-8", "ignore")
+        if ch and ch.isprintable():
+            return "CHAR:" + ch
+    except Exception:
+        pass
+    return "IGNORE"
+
+
+def run_tui() -> Optional[Tuple[str, str]]:
+    tty_fd = os.open("/dev/tty", os.O_RDWR)
+    old_attrs = termios.tcgetattr(tty_fd)
+    resized = [False]
+
+    def on_winch(_signum, _frame):
+        resized[0] = True
+
+    old_sig = signal.signal(signal.SIGWINCH, on_winch)
+
+    mode = "all"
+    query = ""
+    raw_items = load_items(mode)
+    filtered = filter_items(raw_items, query)
+    sel = 0
+    scroll = 0
+    chosen: Optional[Tuple[str, str]] = None
+
+    def write_tty(data: str) -> None:
+        os.write(tty_fd, data.encode("utf-8"))
+
+    try:
+        tty.setraw(tty_fd, termios.TCSANOW)
+        write_tty("\x1b[?1049h\x1b[?25l")
+
+        need_draw = True
+        while True:
+            if need_draw and not select.select([tty_fd], [], [], 0)[0]:
+                rows, cols = get_tty_size(tty_fd)
+                list_height = max(1, rows - 2)
+
+                if sel >= len(filtered):
+                    sel = max(0, len(filtered) - 1)
+                if sel < scroll:
+                    scroll = sel
+                elif sel >= scroll + list_height:
+                    scroll = sel - list_height + 1
+
+                buf = ["\x1b[H"]
+
+                # Band 0: Seamless Two-Tone Square Header ([  HOP ][ ^a all ] ^t tmux ^x zoxide ^f find ... ^d kill)
+                brand_txt = " \u00a0HOP "
+                tabs = [
+                    ("^a", "all", mode == "all"),
+                    ("^t", "tmux", mode == "tmux"),
+                    ("^x", "zoxide", mode == "zoxide"),
+                    ("^f", "find", mode == "find"),
+                ]
+                tab_parts = []
+                used_left = str_width(brand_txt)
+                for key, label, is_on in tabs:
+                    seg_txt = f" {key} {label} "
+                    used_left += str_width(seg_txt)
+                    if is_on:
+                        tab_parts.append(f"{BG_GREEN}{FG_CRUST}{BOLD}{seg_txt}{RESET}{BG_SURFACE0}")
+                    else:
+                        tab_parts.append(f"{BG_SURFACE0} {FG_BLUE}{BOLD}{key}{RESET}{BG_SURFACE0}{FG_SUB} {label} ")
+
+                kill_raw = "^d kill  "
+                gap_hdr = max(1, cols - used_left - len(kill_raw))
+                kill_seg = f"{ ' ' * gap_hdr }{FG_RED}{BOLD}^d{RESET}{BG_SURFACE0}{FG_SUB} kill  " if cols >= used_left + 10 else ""
+                buf.append(
+                    f"{BG_BLUE}{FG_CRUST}{BOLD}{brand_txt}{RESET}{BG_SURFACE0}"
+                    + "".join(tab_parts)
+                    + f"{kill_seg}\x1b[K{RESET}\r\n"
+                )
+
+                # Band 1: Deep Recessed Search Input Well (#11111b Crust, left #89b4fa focus bar)
+                count_str = f"{len(filtered)}/{len(raw_items)}"
+                # Prefix "▌ ❯ " = 4 cols; right count + 2 spaces = len(count_str) + 2
+                max_q = max(4, cols - len(count_str) - 9)
+                if query:
+                    q_disp = truncate_width(query[-max_q:], max_q) if str_width(query) > max_q else query
+                    pad_cols = max(1, cols - 4 - str_width(q_disp) - 1 - len(count_str) - 2)
+                    q_body = f"{FG_TEXT}{BOLD}{q_disp}{BG_GREEN}{FG_CRUST} {RESET}{BG_CRUST}{' ' * pad_cols}"
+                else:
+                    ph = "Search sessions & folders…"[:max_q]
+                    pad_cols = max(1, cols - 4 - len(ph) - len(count_str) - 2)
+                    q_body = f"{BG_GREEN}{FG_CRUST}{BOLD}{ph[0]}{RESET}{BG_CRUST}{FG_GHOST}{ph[1:]}{' ' * pad_cols}"
+
+                buf.append(
+                    f"{BG_CRUST}{FG_BLUE}{BOLD}▌ ❯ {RESET}{BG_CRUST}"
+                    + q_body
+                    + f"{FG_MUTED}{count_str}  \x1b[K{RESET}\r\n"
+                )
+
+                # Band 2..N: Solid Opaque List Body (#181825 Mantle, #313244 Selected Row)
+                visible = filtered[scroll : scroll + list_height]
+                for i in range(list_height):
+                    is_last = (i == list_height - 1)
+                    eol = "" if is_last else "\r\n"
+                    if i >= len(visible):
+                        if i == 0 and not filtered:
+                            msg = truncate_width(f"No matches — press Enter to create '{query}'", max(10, cols - 6))
+                            buf.append(f"{BG_MANTLE}   {FG_MUTED}{msg}\x1b[K{RESET}{eol}")
+                        else:
+                            buf.append(f"{BG_MANTLE}\x1b[K{RESET}{eol}")
+                        continue
+
+                    idx = scroll + i
+                    it = visible[i]
+                    is_sel = (idx == sel)
+
+                    if it.kind == "tmux":
+                        ic_color = FG_GREEN
+                        icon = ""
+                    elif it.kind == "zoxide":
+                        ic_color = FG_BLUE
+                        icon = ""
+                    else:
+                        ic_color = FG_YELLOW
+                        icon = ""
+
+                    row_bg = BG_SURFACE0 if is_sel else BG_MANTLE
+                    # Left prefix: "▌ " (2) + " " (1) + icon (1) + nbsp (1) = 5 cols
+                    lead = f"{row_bg}{FG_GREEN}{BOLD}▌ {RESET}{row_bg}" if is_sel else f"{row_bg}  "
+                    meta = it.meta
+                    max_meta = max(0, (cols - 12) // 2)
+                    meta_disp = truncate_width(meta, max_meta) if meta and max_meta >= 4 else ""
+                    meta_w = str_width(meta_disp)
+                    max_title = max(6, cols - 5 - (meta_w + 4 if meta_w else 2))
+                    title_disp = truncate_width(it.title, max_title)
+                    title_w = str_width(title_disp)
+
+                    t_style = f"{FG_TEXT}{BOLD}" if (is_sel or it.kind == "tmux") else FG_TEXT
+                    m_style = FG_SUB if is_sel else (FG_MUTED if it.kind == "tmux" else FG_GHOST)
+                    mid_pad = max(1, cols - 5 - title_w - meta_w - 2)
+
+                    line = (
+                        f"{lead} {ic_color}{icon}\u00a0{t_style}{title_disp}{RESET}"
+                        f"{row_bg}{' ' * mid_pad}{m_style}{meta_disp}  \x1b[K{RESET}"
+                    )
+                    buf.append(line + eol)
+
+                write_tty("".join(buf))
+                need_draw = False
+
+            while True:
+                if resized[0]:
+                    resized[0] = False
+                    key = "RESIZE"
+                    need_draw = True
+                    break
+                r, _, _ = select.select([tty_fd], [], [], 0.1)
+                if r:
+                    key = read_key(tty_fd)
+                    need_draw = True
+                    break
+
+            if key in ("ESC", "CTRL_C"):
+                chosen = None
+                break
+            elif key == "ENTER":
+                if filtered and 0 <= sel < len(filtered):
+                    chosen = (filtered[sel].target, filtered[sel].kind)
+                elif query.strip():
+                    chosen = (query.strip(), "")
+                break
+            elif key in ("DOWN", "TAB"):
+                if filtered:
+                    sel = (sel + 1) % len(filtered)
+            elif key in ("UP", "SHIFT_TAB"):
+                if filtered:
+                    sel = (sel - 1) % len(filtered)
+            elif key == "BACKSPACE":
+                if query:
+                    query = query[:-1]
+                    filtered = filter_items(raw_items, query)
+                    sel = 0
+                    scroll = 0
+            elif key == "CTRL_U":
+                query = ""
+                filtered = filter_items(raw_items, query)
+                sel = 0
+                scroll = 0
+            elif key == "CTRL_W":
+                query = re.sub(r"\S+\s*$", "", query)
+                filtered = filter_items(raw_items, query)
+                sel = 0
+                scroll = 0
+            elif key == "CTRL_A":
+                mode = "all"
+                raw_items = load_items(mode)
+                filtered = filter_items(raw_items, query)
+                sel = 0
+                scroll = 0
+            elif key == "CTRL_T":
+                mode = "tmux"
+                raw_items = load_items(mode)
+                filtered = filter_items(raw_items, query)
+                sel = 0
+                scroll = 0
+            elif key == "CTRL_X":
+                mode = "zoxide"
+                raw_items = load_items(mode)
+                filtered = filter_items(raw_items, query)
+                sel = 0
+                scroll = 0
+            elif key == "CTRL_F":
+                mode = "find"
+                raw_items = load_items(mode)
+                filtered = filter_items(raw_items, query)
+                sel = 0
+                scroll = 0
+            elif key == "CTRL_D":
+                if filtered and 0 <= sel < len(filtered) and filtered[sel].kind == "tmux":
+                    kill_tmux_session(filtered[sel].target)
+                    raw_items = load_items(mode)
+                    filtered = filter_items(raw_items, query)
+                    if sel >= len(filtered):
+                        sel = max(0, len(filtered) - 1)
+            elif key.startswith("CHAR:"):
+                query += key[5:]
+                filtered = filter_items(raw_items, query)
+                sel = 0
+                scroll = 0
+    finally:
+        signal.signal(signal.SIGWINCH, old_sig)
+        try:
+            write_tty("\x1b[?25h\x1b[?1049l")
+            termios.tcsetattr(tty_fd, termios.TCSADRAIN, old_attrs)
+        except Exception:
+            pass
+        os.close(tty_fd)
+
+    return chosen
+
+
+def main(argv: List[str]) -> int:
+    if len(argv) >= 2 and argv[1] == "list":
+        flag = argv[2] if len(argv) >= 3 else ""
+        mode = {"-t": "tmux", "-z": "zoxide", "-f": "find"}.get(flag, "all")
+        for it in load_items(mode):
+            print(it.target)
+        return 0
+
+    if len(argv) >= 2 and argv[1] == "connect":
+        target = " ".join(argv[2:]).strip()
+        return connect_target(target)
+
+    if os.environ.get("TMUX") and "--tui" not in argv and "--popup" not in argv:
+        script_path = os.path.abspath(argv[0])
+        return subprocess.call(
+            ["tmux", "display-popup", "-E", "-w", "60%", "-h", "62%", "-b", "none", script_path, "--tui"]
+        )
+
+    res = run_tui()
+    if res is None:
+        return 0
+    target, kind = res
+    return connect_target(target, kind)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

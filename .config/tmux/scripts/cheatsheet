@@ -1,0 +1,452 @@
+#!/usr/bin/env python3
+"""
+cheatsheet — H4 Dual-Column Full-Stack Workspace Manual (Left Chapters + Right Reference).
+Bound to `Ctrl-a ?` in Tmux and `keys` / `manual` in Zsh.
+Automatically adapts to the active palette in `~/.config/themes/`.
+"""
+
+import json
+import os
+import select
+import shutil
+import sys
+import termios
+import tty
+from pathlib import Path
+from typing import List, Tuple
+
+HOME = Path.home()
+THEMES_DIR = HOME / ".config" / "themes"
+
+CHAPTERS = [
+    (
+        "Themes & Opacity",
+        [
+            ("NEOVIM", "green", [
+                ("<Space>ut / :Theme",     "Dual-column (Dark | Light) live theme switcher (22 themes)"),
+                ("Tab / Ctrl-o",           "Inside Theme UI: Tab switches Dark/Light, ^O cycles opacity"),
+                ("<Space>uo / :Opacity",   "Dedicated synchronized glass opacity picker (100%..70%)"),
+                ("u  (on Dashboard)",      "Launch Theme Switcher directly from V3 Dashboard"),
+            ]),
+            ("TMUX & GHOSTTY", "yellow", [
+                ("Ctrl-a u",               "Open live dual-column Theme Switcher popup in Tmux"),
+                ("Ctrl-a O",               "Open synchronized Opacity popup in Tmux"),
+                ("Cmd+Shift+U",            "Toggle Ghostty window transparency on/off immediately"),
+                ("Cmd+Shift+,",            "Reload Ghostty config manually"),
+            ]),
+            ("SHELL CLI", "mauve", [
+                ("theme [name|--list]",    "Interactive Theme TUI or direct switch (e.g. theme gruvbox)"),
+                ("opacity [85|100|toggle]","Interactive Opacity TUI or direct glass percentage"),
+            ]),
+        ],
+    ),
+    (
+        "Tmux & Hop",
+        [
+            ("HOP SESSION & PROJECT SWITCHER", "green", [
+                ("Cmd+J / Cmd+K / C-a T",  "Open Hop session & zoxide switcher"),
+                ("hop / t  (Shell CLI)",   "Launch Hop directly from zsh prompt"),
+                ("^a / ^t / ^x / ^f",      "Modes: All (^a), Tmux (^t), Zoxide (^x), Find dirs (^f)"),
+                ("^d  (inside Hop)",       "Kill selected Tmux session live"),
+            ]),
+            ("TABS, PANES & RENAME", "yellow", [
+                ("Ctrl-h / j / k / l",     "Seamless navigation across Tmux panes & Neovim splits"),
+                ("Ctrl-a c / Ctrl-a x",    "Create new Tmux tab (c) or close active pane (x)"),
+                ("Ctrl-a | / Ctrl-a -",    "Split pane right (|) or below (-) in current directory"),
+                ("Ctrl-a , / 2xClick Tab", "Open 3-band Rename Tab modal (empty resets auto-name)"),
+                ("Ctrl-a $ / 2xClick R",   "Open 3-band Rename Session modal"),
+                ("Ctrl-a z",               "Toggle fullscreen zoom on current Tmux pane"),
+            ]),
+            ("COPY & SERVER", "mauve", [
+                ("Mouse Drag",             "Drag mouse to copy directly to macOS clipboard (OSC 52)"),
+                ("Ctrl-a [ -> v -> y",     "Vi copy mode: enter ([), select (v / C-v), yank (y)"),
+                ("Ctrl-a r / tk (CLI)",    "Reload tmux.conf (Ctrl-a r) or kill Tmux server (tk)"),
+                ("Ctrl-a ? / keys (CLI)",  "Open this H4 Workspace Manual anytime"),
+            ]),
+        ],
+    ),
+    (
+        "Picker & Search",
+        [
+            ("SPOTLIGHT PICKER (1:V3)", "green", [
+                ("<Space><Space> / ff",    "Find workspace files (compact single-column Spotlight)"),
+                ("<Space>fg / <Space>/",   "Live ripgrep text search across workspace"),
+                ("<Space>fw",              "Grep word under cursor or visual selection"),
+                ("<Space>fb / <Space>fr",  "Open buffers (fb) or recent files (fr)"),
+                ("<Space>fd / <Space>fs",  "Workspace diagnostics (fd) or document symbols (fs)"),
+                ("<Space>fk / <Space>fh",  "Search keymaps (fk) or Neovim :help tags (fh)"),
+            ]),
+            ("PICKER CONTROLS", "yellow", [
+                ("Tab",                    "Toggle right-hand Treesitter preview drawer on demand"),
+                ("Ctrl-j / Ctrl-k",        "Move selection down / up"),
+                ("Ctrl-d / Ctrl-u",        "Scroll preview drawer down / up (or clear input)"),
+            ]),
+        ],
+    ),
+    (
+        "File Explorer",
+        [
+            ("DUAL-COLUMN DIRECTORY CARD (2:V3)", "green", [
+                ("<Space>e / -",           "Toggle Explorer (- reveals current buffer file)"),
+                ("j/k or Ctrl-j/k",        "Move selection down / up (focus locked inside card)"),
+                ("l / Enter / Ctrl-l",     "Enter directory or open file"),
+                ("h / BS / - / Ctrl-h",    "Step up to parent directory"),
+            ]),
+            ("FILE ACTIONS", "yellow", [
+                ("a / r / d",              "Create file or dir/ (a), Rename (r), Move to Trash (d)"),
+                ("v / s",                  "Open selected file in vsplit (v) or split (s)"),
+                ("H / R",                  "Toggle dotfiles (H) or refresh directory & Git (R)"),
+                ("y / Y",                  "Copy relative path (y) or absolute path (Y)"),
+            ]),
+        ],
+    ),
+    (
+        "LSP & Completion",
+        [
+            ("LSP & LEFT-BAR CARDS (4:V2)", "green", [
+                ("gd / gr / gI / gy",      "Definition, References, Implementation, Type Def"),
+                ("K  (2nd K focuses)",     "Hover doc card (press K twice to enter & scroll)"),
+                ("gK / Ctrl-k (Insert)",   "Signature help card"),
+                ("<Space>ca / <Space>cr",  "Code Action picker (ca) or 3-band Rename modal (cr)"),
+                ("<Space>cd / ]d / [d",    "Line diagnostics card (cd) or next/prev diagnostic"),
+            ]),
+            ("COMPLETION & FORMATTING", "yellow", [
+                ("Ctrl-Space / CR / Tab",  "Trigger completion, confirm item, or jump snippet"),
+                ("<Space>cf / <Space>uf",  "Format buffer (cf) or toggle format-on-save (uf)"),
+                ("<Space>uh",              "Toggle inline LSP inlay hints"),
+                ("<Space>lt / :Tools",     "Inspect status of all 24 LSPs, formatters & CLI tools"),
+            ]),
+        ],
+    ),
+    (
+        "Git & Lazygit",
+        [
+            ("FULLSCREEN LAZYGIT", "green", [
+                ("<Space>gg",              "Fullscreen edge-to-edge Lazygit inside Neovim (q exits)"),
+                ("lg  (Shell CLI)",        "Launch Lazygit directly from zsh"),
+            ]),
+            ("NATIVE GIT HUNKS & BLAME", "yellow", [
+                ("]h / [h",                "Jump to next / previous modified Git hunk"),
+                ("<Space>hp",              "Preview current hunk diff in green left-bar card"),
+                ("<Space>hb",              "Git blame SHA, author, timestamp & summary card"),
+                ("<Space>hr",              "Reset current Git hunk back to HEAD"),
+            ]),
+        ],
+    ),
+    (
+        "Buffers & Editor",
+        [
+            ("BUFFERS, SPLITS & JUMP", "green", [
+                ("s + <2 chars>",          "2-character screen jump with square target badges"),
+                ("Shift-h / Shift-l",      "Switch previous / next open buffer ([b / ]b)"),
+                ("<Space>bb / <Space>bd",  "Alternate buffer (bb) or smart delete buffer (bd)"),
+                ("<Space>| / \\ / sv",     "Split Neovim window right (also <Space>w| / <Space>wv)"),
+                ("<Space>- / sh",          "Split Neovim window below (also <Space>w- / <Space>ws)"),
+                ("<Space>wd / sx / wm",    "Close split (wd/sx), switch (ww), zoom (wm), equalize (w=)"),
+                ("<Space>; / :Dashboard",  "Open V3 minimalist workspace dashboard"),
+            ]),
+            ("COMMAND RAIL & HELP", "yellow", [
+                (": / / / ?",              "In-place bottom command rail (Tab opens upward pum)"),
+                ("<Space>? / :h workspace","Open this H4 Manual or Vim :help workspace"),
+            ]),
+        ],
+    ),
+]
+
+
+def load_palette() -> dict:
+    p = {
+        "crust": "#141413", "deep": "#181817", "mantle": "#1d1c1b",
+        "surface0": "#2b2a29", "surface1": "#3a3937", "overlay0": "#6e6d6a",
+        "overlay1": "#7d7c78", "subtext0": "#a3a29e", "subtext1": "#c4c3bf",
+        "text": "#e5e5e3", "primary": "#8c8c8c", "badge_fg": "#141413",
+        "green": "#98be8c", "yellow": "#ccb382", "mauve": "#c497b8",
+        "blue": "#88adc9", "red": "#d07c7c",
+    }
+    try:
+        cat = json.loads((THEMES_DIR / "palettes.json").read_text(encoding="utf-8"))
+        cur = cat.get("default", "graphite")
+        cfile = THEMES_DIR / "current"
+        if cfile.is_file():
+            v = cfile.read_text(encoding="utf-8").strip()
+            if v in cat.get("themes", {}):
+                cur = v
+        p.update(cat["themes"][cur])
+    except Exception:
+        pass
+    return p
+
+
+def hex_rgb(h: str) -> Tuple[int, int, int]:
+    h = h.lstrip("#")
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def fg(h: str) -> str:
+    r, g, b = hex_rgb(h)
+    return f"\x1b[38;2;{r};{g};{b}m"
+
+
+def bg(h: str) -> str:
+    r, g, b = hex_rgb(h)
+    return f"\x1b[48;2;{r};{g};{b}m"
+
+
+def read_key(fd: int) -> Tuple[str, str]:
+    b = os.read(fd, 1)
+    if not b:
+        return ("EOF", "")
+    if b == b"\x1b":
+        r, _, _ = select.select([fd], [], [], 0.03)
+        if not r:
+            return ("ESC", "")
+        nxt = os.read(fd, 1)
+        if nxt == b"[":
+            seq = bytearray()
+            while True:
+                r2, _, _ = select.select([fd], [], [], 0.02)
+                if not r2:
+                    break
+                ch = os.read(fd, 1)
+                if not ch:
+                    break
+                seq.extend(ch)
+                if 0x40 <= ch[0] <= 0x7E:
+                    break
+            code = seq.decode("latin1", "ignore")
+            if code == "A":
+                return ("UP", "")
+            if code == "B":
+                return ("DOWN", "")
+            if code == "Z":
+                return ("UP", "")
+        return ("ESC", "")
+    if b in (b"\r", b"\n"):
+        return ("ENTER", "")
+    if b in (b"\x03", b"\x04"):
+        return ("QUIT", "")
+    if b == b"\t":
+        return ("DOWN", "")
+    if b in (b"\x7f", b"\x08"):
+        return ("BACKSPACE", "")
+    if b == b"\x15":
+        return ("CLEAR", "")
+    if b == b"\x04":
+        return ("PGDN", "")
+    if b in (b"\x0e", b"\x0a"):
+        return ("DOWN", "")
+    if b in (b"\x10", b"\x0b"):
+        return ("UP", "")
+    if b[0] >= 0x20:
+        return ("CHAR", b.decode("utf-8", "ignore"))
+    return ("NOP", "")
+
+
+def build_right_rows(p: dict, chap_idx: int, query: str, rw: int) -> List[str]:
+    RESET = "\x1b[0m"
+    BOLD = "\x1b[1m"
+    rows: List[str] = [""]
+    q = query.strip().lower()
+
+    def fmt_heading(text: str, col_key: str) -> str:
+        t = f"  {text}"[:rw]
+        return f"{bg(p['mantle'])}{fg(p[col_key])}{BOLD}{t}{' ' * max(0, rw - len(t))}{RESET}"
+
+    def fmt_item(k: str, d: str) -> str:
+        ks = f"  {k:<23}"[:25]
+        ds = f" {d}"[: max(8, rw - 25 - 1)]
+        pad = max(0, rw - len(ks) - len(ds))
+        return f"{bg(p['mantle'])}{fg(p['blue'])}{BOLD}{ks}{RESET}{bg(p['mantle'])}{fg(p['text'])}{ds}{' ' * pad}{RESET}"
+
+    if q:
+        tokens = q.split()
+        hits = 0
+        for ch_title, secs in CHAPTERS:
+            matched = []
+            for s_hdr, _, items in secs:
+                for k, d in items:
+                    hay = f"{ch_title} {s_hdr} {k} {d}".lower()
+                    if all(t in hay for t in tokens):
+                        matched.append((k, d))
+            if matched:
+                if len(rows) > 1:
+                    rows.append("")
+                rows.append(fmt_heading(ch_title.upper(), "green"))
+                for k, d in matched:
+                    hits += 1
+                    rows.append(fmt_item(k, d))
+        if hits == 0:
+            msg = f"  No matches for '{query}'"[:rw]
+            rows.append(f"{bg(p['mantle'])}{fg(p['overlay1'])}{msg}{' ' * max(0, rw - len(msg))}{RESET}")
+        return rows
+
+    _, secs = CHAPTERS[chap_idx]
+    for idx, (s_hdr, col_key, items) in enumerate(secs):
+        if idx > 0:
+            rows.append("")
+        rows.append(fmt_heading(s_hdr, col_key))
+        for k, d in items:
+            rows.append(fmt_item(k, d))
+    return rows
+
+
+def main() -> int:
+    try:
+        tty_fd = os.open("/dev/tty", os.O_RDWR)
+    except OSError:
+        for ch_title, secs in CHAPTERS:
+            print(f"\n=== {ch_title} ===")
+            for s_hdr, _, items in secs:
+                print(f"  [{s_hdr}]")
+                for k, d in items:
+                    print(f"    {k:<24} {d}")
+        return 0
+
+    old_attr = termios.tcgetattr(tty_fd)
+    RESET = "\x1b[0m"
+    BOLD = "\x1b[1m"
+    chap = 0
+    scroll = 0
+    searching = False
+    query = ""
+
+    try:
+        tty.setraw(tty_fd, termios.TCSANOW)
+        os.write(tty_fd, b"\x1b[?1049h\x1b[?25l")
+        while True:
+            p = load_palette()
+            bfg = p.get("badge_fg", p["crust"])
+            cols, rows = shutil.get_terminal_size((98, 23))
+            W = min(cols, 102)
+            LW = 24
+            RW = W - LW
+            body_h = max(8, rows - 2)
+
+            out = ["\x1b[H"]
+
+            # Band 1: Header or Search Bar
+            if searching or query:
+                badge = " SEARCH "
+                q_show = query[: max(4, W - 32)]
+                cur_blk = f"{fg(p['green'])}█" if searching else ""
+                r_hint = "Enter:Done  Esc:Clear " if searching else "/:Edit  Esc:Clear "
+                used = len(badge) + 3 + len(q_show) + (1 if searching else 0) + len(r_hint)
+                pad = max(1, W - used)
+                out.append(
+                    f"{bg(p['primary'])}{fg(bfg)}{BOLD}{badge}{RESET}"
+                    f"{bg(p['crust'])}{fg(p['primary'])}{BOLD} ❯ {fg(p['text'])}{q_show}{cur_blk}"
+                    f"{bg(p['crust'])}{' ' * pad}{fg(p['overlay1'])}{r_hint}{RESET}\r\n"
+                )
+            else:
+                badge = " MANUAL "
+                title = f"  {CHAPTERS[chap][0]}"
+                r_hint = "/:Search  1-7:Chapter  q:Close "
+                pad = max(1, W - len(badge) - len(title) - len(r_hint))
+                out.append(
+                    f"{bg(p['primary'])}{fg(bfg)}{BOLD}{badge}{RESET}"
+                    f"{bg(p['surface0'])}{fg(p['text'])}{BOLD}{title}{' ' * pad}"
+                    f"{fg(p['overlay1'])}{r_hint}{RESET}\r\n"
+                )
+
+            right_rows = build_right_rows(p, chap, query, RW)
+            max_scroll = max(0, len(right_rows) - body_h)
+            scroll = max(0, min(scroll, max_scroll))
+
+            # Band 2: Left Chapters + Right Detail
+            for r_i in range(body_h):
+                # Left cell
+                if r_i == 0 or r_i > len(CHAPTERS):
+                    l_cell = f"{bg(p['deep'])}{' ' * LW}{RESET}"
+                else:
+                    c_i = r_i - 1
+                    is_sel = (not query) and (c_i == chap)
+                    l_bg = p["surface0"] if is_sel else p["deep"]
+                    bar = f"{fg(p['green'])}{BOLD}▌ " if is_sel else "  "
+                    lbl = f"{c_i + 1}. {CHAPTERS[c_i][0]}"[: LW - 3]
+                    l_pad = max(0, LW - 2 - len(lbl))
+                    l_fg = p["text"] if is_sel else p["subtext0"]
+                    l_cell = f"{bg(l_bg)}{bar}{fg(l_fg)}{BOLD if is_sel else ''}{lbl}{' ' * l_pad}{RESET}"
+
+                # Right cell
+                d_idx = scroll + r_i
+                if d_idx < len(right_rows) and right_rows[d_idx] != "":
+                    r_cell = right_rows[d_idx]
+                else:
+                    r_cell = f"{bg(p['mantle'])}{' ' * RW}{RESET}"
+
+                out.append(l_cell + r_cell + "\r\n")
+
+            # Band 3: Footer
+            ftr_l = "  j/k:Chapter   J/K:Scroll Detail   /:Search"
+            ftr_r = "q/Esc Close  "
+            fgap = max(1, W - len(ftr_l) - len(ftr_r))
+            out.append(
+                f"{bg(p['crust'])}{fg(p['subtext0'])}{ftr_l}{' ' * fgap}{fg(p['red'])}{ftr_r}{RESET}"
+            )
+
+            os.write(tty_fd, "".join(out).encode("utf-8"))
+
+            kind, ch = read_key(tty_fd)
+            if searching:
+                if kind == "ESC":
+                    searching = False
+                    query = ""
+                    scroll = 0
+                elif kind == "ENTER":
+                    searching = False
+                elif kind == "BACKSPACE":
+                    if query:
+                        query = query[:-1]
+                        scroll = 0
+                    else:
+                        searching = False
+                elif kind == "CLEAR":
+                    query = ""
+                    scroll = 0
+                elif kind == "CHAR":
+                    query += ch
+                    scroll = 0
+                elif kind == "QUIT":
+                    break
+            else:
+                if kind == "DOWN" or (kind == "CHAR" and ch == "j"):
+                    query = ""
+                    chap = (chap + 1) % len(CHAPTERS)
+                    scroll = 0
+                elif kind == "UP" or (kind == "CHAR" and ch == "k"):
+                    query = ""
+                    chap = (chap - 1) % len(CHAPTERS)
+                    scroll = 0
+                elif kind == "CHAR" and ch == "J":
+                    scroll += 3
+                elif kind == "CHAR" and ch == "K":
+                    scroll = max(0, scroll - 3)
+                elif kind == "CHAR" and ch == "/":
+                    searching = True
+                    scroll = 0
+                elif kind == "CHAR" and ch in "1234567":
+                    idx = int(ch) - 1
+                    if idx < len(CHAPTERS):
+                        query = ""
+                        chap = idx
+                        scroll = 0
+                elif kind == "ESC":
+                    if query:
+                        query = ""
+                        scroll = 0
+                    else:
+                        break
+                elif kind == "QUIT" or (kind == "CHAR" and ch == "q"):
+                    break
+    finally:
+        try:
+            os.write(tty_fd, b"\x1b[?25h\x1b[?1049l")
+            termios.tcsetattr(tty_fd, termios.TCSANOW, old_attr)
+            os.close(tty_fd)
+        except OSError:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

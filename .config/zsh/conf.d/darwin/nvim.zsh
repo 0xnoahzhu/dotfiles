@@ -19,3 +19,6 @@ export OBSIDIAN_VAULTS="{
   \"noah\":\"${OBSIDIAN_VAULT_NOAH}\"
 }"
 
+# Neovim Mason toolchain binaries
+export PATH="${XDG_DATA_HOME:-$HOME/.local/share}/nvim/mason/bin:$PATH"
+
