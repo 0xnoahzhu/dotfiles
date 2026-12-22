@@ -69,7 +69,8 @@ map("n", "<leader>fn", "<cmd>enew<cr>", { desc = "New empty file" })
 local zoom_saved = nil
 local function smart_split(vertical)
   local cur_buf = vim.api.nvim_get_current_buf()
-  if vim.bo[cur_buf].filetype == "dashboard" then
+  local ft = vim.bo[cur_buf].filetype
+  if ft == "dashboard" or ft == "explorer_backdrop" then
     vim.cmd("enew")
     if vertical then
       vim.cmd("vnew")

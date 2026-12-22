@@ -490,7 +490,8 @@ local function load_dir(dir, select_name)
   refresh_git(card.dir, render_card)
 end
 
-function M.close()
+function M.close(opts)
+  opts = opts or {}
   if not card.open then
     return
   end
@@ -506,14 +507,21 @@ function M.close()
       pcall(vim.api.nvim_buf_delete, b, { force = true })
     end
   end
-  if card.origin_win and vim.api.nvim_win_is_valid(card.origin_win) then
-    pcall(vim.api.nvim_set_current_win, card.origin_win)
+  local ow = card.origin_win
+  if ow and vim.api.nvim_win_is_valid(ow) then
+    pcall(vim.api.nvim_set_current_win, ow)
+    if not opts.keep_backdrop and not opts.opening_file then
+      local ob = vim.api.nvim_win_get_buf(ow)
+      if vim.api.nvim_buf_is_valid(ob) and vim.bo[ob].filetype == "explorer_backdrop" then
+        require("core.dashboard").open()
+      end
+    end
   end
 end
 
 function M.open(reveal_file)
   if card.open then
-    M.close()
+    M.close({ keep_backdrop = true })
   end
   M.apply_highlights()
   require("core.picker").apply_highlights()
@@ -595,8 +603,12 @@ function M.open(reveal_file)
       return
     end
     local fpath = e.path
-    M.close()
-    if split_cmd then
+    local ow = card.origin_win
+    local on_backdrop = ow
+      and vim.api.nvim_win_is_valid(ow)
+      and vim.bo[vim.api.nvim_win_get_buf(ow)].filetype == "explorer_backdrop"
+    M.close({ opening_file = true })
+    if split_cmd and not on_backdrop then
       vim.cmd(split_cmd .. " " .. vim.fn.fnameescape(fpath))
     else
       vim.cmd("edit " .. vim.fn.fnameescape(fpath))
@@ -640,9 +652,9 @@ function M.open(reveal_file)
   bmap("<Left>", step_up, "Parent directory")
   bmap("<BS>", step_up, "Parent directory")
   bmap("-", step_up, "Parent directory")
-  bmap("q", M.close, "Close")
-  bmap("<Esc>", M.close, "Close")
-  bmap("<leader>e", M.close, "Close")
+  bmap("q", function() M.close() end, "Close")
+  bmap("<Esc>", function() M.close() end, "Close")
+  bmap("<leader>e", function() M.close() end, "Close")
   bmap("H", function()
     card.show_hidden = not card.show_hidden
     local cur = card.entries[card.sel]
@@ -670,7 +682,7 @@ function M.open(reveal_file)
 
   bmap("a", function()
     local base_dir = card.dir or vim.uv.cwd() or "."
-    M.close()
+    M.close({ keep_backdrop = true })
     M.prompt_input({
       badge = "NEW",
       badge_hl = "PickerBadgeGreen",
@@ -702,7 +714,7 @@ function M.open(reveal_file)
     local e = card.entries[card.sel]
     if not e then return end
     local base_dir = card.dir or vim.uv.cwd() or "."
-    M.close()
+    M.close({ keep_backdrop = true })
     M.prompt_input({
       badge = "RENAME",
       badge_hl = "PickerBadgeBlue",
@@ -729,7 +741,7 @@ function M.open(reveal_file)
     local e = card.entries[card.sel]
     if not e then return end
     local base_dir = card.dir
-    M.close()
+    M.close({ keep_backdrop = true })
     M.prompt_input({
       badge = "DELETE",
       badge_hl = "PickerBadgeRed",
@@ -910,20 +922,94 @@ function M.setup()
     }, on_confirm)
   end
 
+  local function hijack_directory_buffer(dir_buf, cd_into)
+    if not vim.api.nvim_buf_is_valid(dir_buf) then
+      return
+    end
+    local raw_name = vim.api.nvim_buf_get_name(dir_buf)
+    if raw_name == "" or vim.fn.isdirectory(raw_name) ~= 1 then
+      return
+    end
+    local dir = vim.uv.fs_realpath(raw_name) or raw_name
+    if cd_into then
+      vim.cmd("cd " .. vim.fn.fnameescape(dir))
+    end
+
+    local win = vim.fn.bufwinid(dir_buf)
+    if win == -1 then
+      win = vim.api.nvim_get_current_win()
+    end
+
+    -- Check whether another real listed file buffer exists to keep behind Explorer
+    ---@type integer?
+    local fallback = nil
+    local alt = vim.fn.bufnr("#")
+    if alt > 0 and alt ~= dir_buf and vim.api.nvim_buf_is_valid(alt) and vim.bo[alt].buflisted and vim.fn.isdirectory(vim.api.nvim_buf_get_name(alt)) == 0 then
+      fallback = alt
+    else
+      for _, b in ipairs(vim.fn.getbufinfo({ buflisted = 1 })) do
+        if b.bufnr ~= dir_buf and vim.fn.isdirectory(b.name) == 0 and b.name ~= "" then
+          fallback = b.bufnr
+          break
+        end
+      end
+    end
+
+    if fallback then
+      vim.api.nvim_win_set_buf(win, fallback)
+    else
+      local backdrop = vim.api.nvim_create_buf(false, true)
+      vim.bo[backdrop].buftype = "nofile"
+      vim.bo[backdrop].bufhidden = "wipe"
+      vim.bo[backdrop].buflisted = false
+      vim.bo[backdrop].swapfile = false
+      vim.bo[backdrop].modifiable = false
+      vim.bo[backdrop].filetype = "explorer_backdrop"
+      vim.api.nvim_win_set_buf(win, backdrop)
+      vim.o.laststatus = 0
+      vim.wo[win].number = false
+      vim.wo[win].relativenumber = false
+      vim.wo[win].signcolumn = "no"
+      vim.wo[win].cursorline = false
+      vim.wo[win].foldcolumn = "0"
+      vim.wo[win].spell = false
+      vim.wo[win].list = false
+    end
+
+    pcall(vim.api.nvim_buf_delete, dir_buf, { force = true })
+    vim.schedule(function()
+      M.open(dir)
+    end)
+  end
+
+  local startup_dir_handled = false
   if vim.fn.argc(-1) == 1 then
     local arg = tostring(vim.fn.argv(0))
     local st = vim.uv.fs_stat(arg)
     if st and st.type == "directory" then
-      vim.api.nvim_create_autocmd("VimEnter", {
+      startup_dir_handled = true
+      vim.api.nvim_create_autocmd("UIEnter", {
+        group = aug,
         once = true,
         callback = function()
-          local dir = vim.uv.fs_realpath(arg) or arg
-          vim.cmd("cd " .. vim.fn.fnameescape(dir))
-          M.open(dir)
+          hijack_directory_buffer(vim.api.nvim_get_current_buf(), true)
         end,
       })
     end
   end
+
+  vim.api.nvim_create_autocmd("BufEnter", {
+    group = aug,
+    callback = function(ev)
+      if startup_dir_handled and vim.v.vim_did_enter == 0 then
+        return
+      end
+      local name = vim.api.nvim_buf_get_name(ev.buf)
+      if name ~= "" and vim.fn.isdirectory(name) == 1 then
+        hijack_directory_buffer(ev.buf, false)
+      end
+    end,
+  })
 end
 
 return M
