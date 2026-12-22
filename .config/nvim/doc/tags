@@ -1,6 +1,7 @@
-dotfiles	workspace.txt	/*dotfiles*
-opacity	workspace.txt	/*opacity*
 workspace	workspace.txt	/*workspace*
+workspace-buffers	workspace.txt	/*workspace-buffers*
+workspace-edit	workspace.txt	/*workspace-edit*
+workspace-explorer	workspace.txt	/*workspace-explorer*
 workspace-git	workspace.txt	/*workspace-git*
 workspace-lsp	workspace.txt	/*workspace-lsp*
 workspace-picker	workspace.txt	/*workspace-picker*
