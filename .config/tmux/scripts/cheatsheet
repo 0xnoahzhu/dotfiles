@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-cheatsheet — H4 Dual-Column Full-Stack Workspace Manual (Left Chapters + Right Reference).
+cheatsheet — H4 Dual-Column Full-Stack Workspace Manual (Complete 9-Chapter Edition).
 Bound to `Ctrl-a ?` in Tmux and `keys` / `manual` in Zsh.
 Automatically adapts to the active palette in `~/.config/themes/`.
 """
@@ -22,132 +22,194 @@ CHAPTERS = [
     (
         "Themes & Opacity",
         [
-            ("NEOVIM", "green", [
-                ("<Space>ut / :Theme",     "Dual-column (Dark | Light) live theme switcher (22 themes)"),
-                ("Tab / Ctrl-o",           "Inside Theme UI: Tab switches Dark/Light, ^O cycles opacity"),
-                ("<Space>uo / :Opacity",   "Dedicated synchronized glass opacity picker (100%..70%)"),
-                ("u  (on Dashboard)",      "Launch Theme Switcher directly from V3 Dashboard"),
+            ("NEOVIM THEME & OPACITY", "green", [
+                ("<Space>ut / <Space>fc",   "Open dual-column (Dark | Light) live theme switcher (22 themes)"),
+                (":Theme [name]",           "Open Theme Switcher UI or apply palette directly by name"),
+                ("<Space>uo / :Opacity",    "Open synchronized glass opacity picker (100%..70%)"),
+                ("u  (on Dashboard)",       "Open Theme Switcher directly from Dashboard"),
             ]),
-            ("TMUX & GHOSTTY", "yellow", [
-                ("Ctrl-a u",               "Open live dual-column Theme Switcher popup in Tmux"),
-                ("Ctrl-a O",               "Open synchronized Opacity popup in Tmux"),
-                ("Cmd+Shift+U",            "Toggle Ghostty window transparency on/off immediately"),
-                ("Cmd+Shift+,",            "Reload Ghostty config manually"),
+            ("INSIDE THEME SWITCHER UI", "yellow", [
+                ("Tab / Shift-Tab / h / l", "Switch DARK / LIGHT columns without strobe flash"),
+                ("Ctrl-j / Ctrl-k / j / k", "Move down / up within active column with live preview"),
+                ("Ctrl-o / Ctrl-u",         "Cycle glass opacity live (^o) or clear search query (^u)"),
+                ("Enter / Esc / q",         "Confirm theme (Enter) or cancel & revert (Esc/q)"),
             ]),
-            ("SHELL CLI", "mauve", [
-                ("theme [name|--list]",    "Interactive Theme TUI or direct switch (e.g. theme gruvbox)"),
-                ("opacity [85|100|toggle]","Interactive Opacity TUI or direct glass percentage"),
+            ("TMUX, GHOSTTY & SHELL CLI", "mauve", [
+                ("Ctrl-a u / Ctrl-a O",     "Tmux: Theme Switcher popup (u) or Opacity popup (O)"),
+                ("Cmd+Shift+U / Cmd+S+,",   "Ghostty: toggle transparency (U) or reload config (,)"),
+                ("theme [name|--list]",     "CLI: interactive Theme TUI, direct switch, or list 22 themes"),
+                ("opacity [85|100|toggle]", "CLI: interactive Opacity TUI or set glass percentage"),
             ]),
         ],
     ),
     (
-        "Tmux & Hop",
+        "Tmux, Hop & CLI",
         [
             ("HOP SESSION & PROJECT SWITCHER", "green", [
-                ("Cmd+J / Cmd+K / C-a T",  "Open Hop session & zoxide switcher"),
-                ("hop / t  (Shell CLI)",   "Launch Hop directly from zsh prompt"),
-                ("^a / ^t / ^x / ^f",      "Modes: All (^a), Tmux (^t), Zoxide (^x), Find dirs (^f)"),
-                ("^d  (inside Hop)",       "Kill selected Tmux session live"),
+                ("Cmd+J / Cmd+K / C-a T",   "Open Hop session & zoxide switcher popup"),
+                ("hop / t  (Shell CLI)",    "Launch Hop switcher from zsh"),
+                ("Ctrl-a / t / x / f",      "Inside Hop: All (^a), Tmux (^t), Zoxide (^x), Dirs (^f)"),
+                ("Ctrl-d  (inside Hop)",    "Inside Hop: kill selected Tmux session live"),
             ]),
-            ("TABS, PANES & RENAME", "yellow", [
-                ("Ctrl-h / j / k / l",     "Seamless navigation across Tmux panes & Neovim splits"),
-                ("Ctrl-a c / Ctrl-a x",    "Create new Tmux tab (c) or close active pane (x)"),
-                ("Ctrl-a | / Ctrl-a -",    "Split pane right (|) or below (-) in current directory"),
-                ("Ctrl-a , / 2xClick Tab", "Open 3-band Rename Tab modal (empty resets auto-name)"),
-                ("Ctrl-a $ / 2xClick R",   "Open 3-band Rename Session modal"),
-                ("Ctrl-a z",               "Toggle fullscreen zoom on current Tmux pane"),
+            ("TMUX TABS, PANES, SPLITS & RENAME", "yellow", [
+                ("Ctrl-h / j / k / l / \\", "Seamless focus move across Neovim splits & Tmux panes"),
+                ("Ctrl-a | / Ctrl-a -",     "Split Tmux pane right (|) or below (-) in current path"),
+                ("Ctrl-a c / Ctrl-a x",     "New Tmux tab in current path (c) or kill active pane (x)"),
+                ("Ctrl-a C-p / C-n / 1..9", "Prev/next Tmux tab (^p/^n) or jump to tab 1..9"),
+                ("Ctrl-a H / J / K / L",    "Resize active Tmux pane Left / Down / Up / Right"),
+                ("Ctrl-a m / Ctrl-a z",     "Toggle fullscreen zoom on active Tmux pane"),
+                ("Ctrl-a , / 2xClick Tab",  "Open 3-band Rename Tab modal (empty resets auto-name)"),
+                ("Ctrl-a $ / 2xClick R",    "Open 3-band Rename Session modal"),
             ]),
-            ("COPY & SERVER", "mauve", [
-                ("Mouse Drag",             "Drag mouse to copy directly to macOS clipboard (OSC 52)"),
-                ("Ctrl-a [ -> v -> y",     "Vi copy mode: enter ([), select (v / C-v), yank (y)"),
-                ("Ctrl-a r / tk (CLI)",    "Reload tmux.conf (Ctrl-a r) or kill Tmux server (tk)"),
-                ("Ctrl-a ? / keys (CLI)",  "Open this H4 Workspace Manual anytime"),
+            ("COPY MODE, GHOSTTY & ZSH ALIASES", "mauve", [
+                ("Mouse Drag",              "Drag mouse to copy directly to macOS clipboard (OSC 52)"),
+                ("Ctrl-a [ -> v / C-v -> y","Vi copy mode: enter ([), select (v/C-v), yank (y), exit (q)"),
+                ("Ctrl-a r / d / ?",        "Reload tmux.conf (r), detach (d), or open Manual (?)"),
+                ("Shift+Enter",             "Ghostty: send soft newline (ESC+CR) for multi-line input"),
+                ("ta / tat / tl / tn / tk", "CLI: attach (ta/tat), list (tl), new (tn/tnn), kill (tk)"),
+                ("keys / manual / lg",      "CLI: open this H4 Manual (keys/manual) or Lazygit (lg)"),
+            ]),
+        ],
+    ),
+    (
+        "Windows & Splits",
+        [
+            ("CREATE SPLITS", "green", [
+                ("<Space>| / <Space>\\",    "Split Neovim window right (vertical split)"),
+                ("<Space>sv / w| / wv",     "Split window right (alternative chords, also Ctrl-w v)"),
+                ("<Space>-",                "Split Neovim window below (horizontal split)"),
+                ("<Space>sh / w- / ws",     "Split window below (alternative chords, also Ctrl-w s)"),
+            ]),
+            ("NAVIGATE, RESIZE, ZOOM & CLOSE", "yellow", [
+                ("Ctrl-h / j / k / l",      "Move focus across Neovim splits & Tmux panes"),
+                ("<Space>ww",               "Switch to other Neovim window (Ctrl-w p)"),
+                ("<Space>wd / wx / sx",     "Close active split window (Ctrl-w c)"),
+                ("<Space>wm / <Space>sm",   "Toggle maximize / zoom on active split"),
+                ("<Space>w= / <Space>se",   "Equalize all split sizes (Ctrl-w =)"),
+                ("Alt-Arrows / Ctrl-Arrows","Resize active split height (+2/-2) or width (-2/+2)"),
+            ]),
+            ("NEOVIM TABS", "mauve", [
+                ("<Space><Tab><Tab> / d",   "Create new Neovim tab (<Tab>) or close current tab (d)"),
+                ("<Space><Tab>] / [ / f / l","Next (]), prev ([), first (f), or last (l) Neovim tab"),
+            ]),
+        ],
+    ),
+    (
+        "Buffers & Rail",
+        [
+            ("BUFFERS & SAVING", "green", [
+                ("Shift-h / Shift-l",       "Previous / next open buffer (also [b / ]b, [B / ]B)"),
+                ("<Space>bb / <Space>bd",   "Alternate buffer (bb) or smart delete buffer (bd)"),
+                ("<Space>fn / Ctrl-s",      "New empty file (<Space>fn) or save file (Ctrl-s)"),
+                ("q  (utility buffers)",    "Close help, checkhealth, qf, man, lspinfo buffers"),
+            ]),
+            ("D2 DASHBOARD (<Space>; / :Dashboard)", "yellow", [
+                ("f / r / g / e",           "Find File (f), Recent (r), Live Grep (g), Explorer (e)"),
+                ("o / u / c / ?",           "Obsidian (o), Theme (u), Nvim Config (c), Manual (?)"),
+                ("n / t / q",               "New empty buffer (n), :Tools health (t), Quit all (q)"),
+            ]),
+            ("COMMAND RAIL (7:V7) & MANUAL", "mauve", [
+                (": / / / ? / =",           "In-place bottom command, search, or expression rail"),
+                ("Tab / S-Tab / C-j / C-k", "Cycle upward wildmenu completion inside `:` rail"),
+                ("<Space>? / :Manual",      "Open this H4 Manual (or :h workspace plain Vim help)"),
             ]),
         ],
     ),
     (
         "Picker & Search",
         [
-            ("SPOTLIGHT PICKER (1:V3)", "green", [
-                ("<Space><Space> / ff",    "Find workspace files (compact single-column Spotlight)"),
-                ("<Space>fg / <Space>/",   "Live ripgrep text search across workspace"),
-                ("<Space>fw",              "Grep word under cursor or visual selection"),
-                ("<Space>fb / <Space>fr",  "Open buffers (fb) or recent files (fr)"),
-                ("<Space>fd / <Space>fs",  "Workspace diagnostics (fd) or document symbols (fs)"),
-                ("<Space>fk / <Space>fh",  "Search keymaps (fk) or Neovim :help tags (fh)"),
+            ("SPOTLIGHT PICKER LAUNCHERS (1:V3)", "green", [
+                ("<Space><Space> / ff",     "Find workspace files"),
+                ("<Space>fg / ft / /",      "Live ripgrep full-text search across workspace"),
+                ("<Space>fw  (Norm/Vis)",   "Grep word under cursor or active visual selection"),
+                ("<Space>fb / <Space>fr",   "Open buffers (fb) or recent files history (fr)"),
+                ("<Space>fd / xX / xx",     "Workspace diagnostics (fd/xX) or buffer diagnostics (xx)"),
+                ("<Space>fs / <Space>fS",   "LSP document symbols picker"),
+                ("<Space>fk / fC / fh",     "Search & run keymaps (fk), :Commands (fC), or :help (fh)"),
             ]),
-            ("PICKER CONTROLS", "yellow", [
-                ("Tab",                    "Toggle right-hand Treesitter preview drawer on demand"),
-                ("Ctrl-j / Ctrl-k",        "Move selection down / up"),
-                ("Ctrl-d / Ctrl-u",        "Scroll preview drawer down / up (or clear input)"),
+            ("INSIDE PICKER CONTROLS", "yellow", [
+                ("Tab",                     "Toggle preview drawer (Treesitter code & high-res images)"),
+                ("Ctrl-j / Ctrl-k / n / p", "Move selection down / up"),
+                ("Ctrl-d / Ctrl-u",         "Scroll preview down/up (Ctrl-u clears input if closed)"),
+                ("Alt-h / Ctrl-o (Files)",  "Toggle hidden dotfiles inside Find Files"),
+                ("Ctrl-d  (in Buffers)",    "Close highlighted buffer inside <Space>fb"),
             ]),
         ],
     ),
     (
-        "File Explorer",
+        "Explorer & Image",
         [
             ("DUAL-COLUMN DIRECTORY CARD (2:V3)", "green", [
-                ("<Space>e / -",           "Toggle Explorer (- reveals current buffer file)"),
-                ("j/k or Ctrl-j/k",        "Move selection down / up (focus locked inside card)"),
-                ("l / Enter / Ctrl-l",     "Enter directory or open file"),
-                ("h / BS / - / Ctrl-h",    "Step up to parent directory"),
+                ("<Space>e / -",            "Toggle Explorer (- reveals current buffer file)"),
+                ("j / k  or  Ctrl-j / k",   "Move down / up (focus locked inside card)"),
+                ("l / Enter / Right / ^l",  "Enter directory or open file"),
+                ("h / BS / - / Left / ^h",  "Step up to parent directory"),
+                ("v / s / a / r / d",       "Vsplit (v), Split (s), New (a), Rename (r), Trash (d)"),
+                ("H / R / y / Y / q",       "Dotfiles (H), Refresh (R), Copy rel/abs path (y/Y), Close (q)"),
             ]),
-            ("FILE ACTIONS", "yellow", [
-                ("a / r / d",              "Create file or dir/ (a), Rename (r), Move to Trash (d)"),
-                ("v / s",                  "Open selected file in vsplit (v) or split (s)"),
-                ("H / R",                  "Toggle dotfiles (H) or refresh directory & Git (R)"),
-                ("y / Y",                  "Copy relative path (y) or absolute path (Y)"),
+            ("KITTY IMAGE VIEWER & INSPECTOR (V4)", "mauve", [
+                ("Open .png/.jpg/.webp/…",  "Retina Kitty image canvas + right-hand palette inspector"),
+                ("[ / ] / Left / Right",    "Previous / next image file in current directory"),
+                ("+ / = / - / 0",           "Zoom in (+/=), zoom out (-), reset auto-fit (0)"),
+                ("i / Tab",                 "Toggle right-hand IMAGE INSPECTOR panel"),
+                ("c / y / Y / r / o / q",   "Copy palette (c), path (y/Y), reload (r), macOS Open (o)"),
             ]),
         ],
     ),
     (
         "LSP & Completion",
         [
-            ("LSP & LEFT-BAR CARDS (4:V2)", "green", [
-                ("gd / gr / gI / gy",      "Definition, References, Implementation, Type Def"),
-                ("K  (2nd K focuses)",     "Hover doc card (press K twice to enter & scroll)"),
-                ("gK / Ctrl-k (Insert)",   "Signature help card"),
-                ("<Space>ca / <Space>cr",  "Code Action picker (ca) or 3-band Rename modal (cr)"),
-                ("<Space>cd / ]d / [d",    "Line diagnostics card (cd) or next/prev diagnostic"),
+            ("LSP NAVIGATION & LEFT-BAR CARDS (4:V2)", "green", [
+                ("gd / gr / gI",            "Goto Definition (gd), References (gr), Implementation (gI)"),
+                ("gy / gt / gD",            "Goto Type Definition (gy/gt) or Declaration (gD)"),
+                ("K / gK / Ctrl-k (Ins)",   "Hover doc card (2nd K focuses) or Signature help (gK/^k)"),
+                ("<Space>ca / la / cr / ll","Code Action (ca/la), 3-band Rename (cr), CodeLens (ll)"),
+                ("<Space>cd / ]d / [d",     "Line diagnostics card (cd) or next/prev diagnostic"),
+                ("]e / [e / ]w / [w / ]q",  "Next/prev Error (e), Warning (w), or Quickfix (q)"),
             ]),
-            ("COMPLETION & FORMATTING", "yellow", [
-                ("Ctrl-Space / CR / Tab",  "Trigger completion, confirm item, or jump snippet"),
-                ("<Space>cf / <Space>uf",  "Format buffer (cf) or toggle format-on-save (uf)"),
-                ("<Space>uh",              "Toggle inline LSP inlay hints"),
-                ("<Space>lt / :Tools",     "Inspect status of all 24 LSPs, formatters & CLI tools"),
-            ]),
-        ],
-    ),
-    (
-        "Git & Lazygit",
-        [
-            ("FULLSCREEN LAZYGIT", "green", [
-                ("<Space>gg",              "Fullscreen edge-to-edge Lazygit inside Neovim (q exits)"),
-                ("lg  (Shell CLI)",        "Launch Lazygit directly from zsh"),
-            ]),
-            ("NATIVE GIT HUNKS & BLAME", "yellow", [
-                ("]h / [h",                "Jump to next / previous modified Git hunk"),
-                ("<Space>hp",              "Preview current hunk diff in green left-bar card"),
-                ("<Space>hb",              "Git blame SHA, author, timestamp & summary card"),
-                ("<Space>hr",              "Reset current Git hunk back to HEAD"),
+            ("COMPLETION, FORMATTING & TOOLCHAIN", "yellow", [
+                ("Ctrl-Space / Ctrl-@",     "Trigger LSP or buffer completion in Insert mode"),
+                ("Ctrl-j/k / Tab / Enter",  "Select completion item, jump snippet (Tab), confirm (CR)"),
+                ("<Space>cf / lf / uf",     "Format buffer/selection (cf/lf) or toggle autoformat (uf)"),
+                ("<Space>uh",               "Toggle inline LSP inlay type hints"),
+                ("<Space>lt / lr / li",     ":Tools status (lt), restart LSP (lr), LSP health (li)"),
+                ("<Space>pu / <Space>ps",   ":packupdate (pu) or offline plugin status (ps)"),
             ]),
         ],
     ),
     (
-        "Buffers & Editor",
+        "Editing & Jump",
         [
-            ("BUFFERS, SPLITS & JUMP", "green", [
-                ("s + <2 chars>",          "2-character screen jump with square target badges"),
-                ("Shift-h / Shift-l",      "Switch previous / next open buffer ([b / ]b)"),
-                ("<Space>bb / <Space>bd",  "Alternate buffer (bb) or smart delete buffer (bd)"),
-                ("<Space>| / \\ / sv",     "Split Neovim window right (also <Space>w| / <Space>wv)"),
-                ("<Space>- / sh",          "Split Neovim window below (also <Space>w- / <Space>ws)"),
-                ("<Space>wd / sx / wm",    "Close split (wd/sx), switch (ww), zoom (wm), equalize (w=)"),
-                ("<Space>; / :Dashboard",  "Open V3 minimalist workspace dashboard"),
+            ("MOTION, JUMP & SEARCH", "green", [
+                ("s + <2 chars>",           "2-character screen jump with square target badges"),
+                ("gw / n / N / Esc",        "Search word (gw), next/prev hit (n/N), clear hl (Esc)"),
+                ("gx  (Norm/Vis)",          "Open URL or filepath under cursor in macOS browser/app"),
             ]),
-            ("COMMAND RAIL & HELP", "yellow", [
-                (": / / / ?",              "In-place bottom command rail (Tab opens upward pum)"),
-                ("<Space>? / :h workspace","Open this H4 Manual or Vim :help workspace"),
+            ("LINES, COMMENTS, SURROUND & AST", "yellow", [
+                ("Alt-j / Alt-k",           "Move line or visual selection down / up (Norm/Ins/Vis)"),
+                ("< / >  (Visual)",         "Indent selection left / right keeping visual mode"),
+                ("[<Space> / ]<Space>",     "Add blank line above ([<Space>) or below (]<Space>)"),
+                ("gcc / gc",                "Toggle line comment (gcc) or visual/motion comment (gc)"),
+                ("ys / yss / cs / ds / S",  "Surround add (ys/yss/S), change (cs), or delete (ds)"),
+                ("Alt-e  (Insert)",         "Autopairs fast-wrap next expression"),
+                ("an / in / ]n / [n",       "Treesitter AST outer (an), inner (in), next/prev node"),
+            ]),
+        ],
+    ),
+    (
+        "Git & Markdown",
+        [
+            ("LAZYGIT & NATIVE GIT HUNKS", "green", [
+                ("<Space>gg / lg (CLI)",    "Fullscreen edge-to-edge Lazygit inside Neovim (q exits)"),
+                ("]h / [h",                 "Jump to next / previous modified Git hunk"),
+                ("<Space>hp / ghp",         "Preview current hunk diff in green left-bar card"),
+                ("<Space>hb / ghb",         "Git blame SHA, author, timestamp & summary card"),
+                ("<Space>hr / ghr",         "Reset current Git hunk back to HEAD"),
+            ]),
+            ("M1 MARKDOWN LIVE PREVIEW & OBSIDIAN", "mauve", [
+                ("<Space>mp",               "Toggle M1 Markdown Live Preview on/off (default: Raw Text)"),
+                ("<Space>mx / <Space>mi",   "Toggle `- [ ]` checkbox (mx) or inline images (mi)"),
+                ("<Space>co / :Obsidian",   "Open current note in Obsidian desktop app (Dashboard: o)"),
             ]),
         ],
     ),
@@ -214,25 +276,23 @@ def read_key(fd: int) -> Tuple[str, str]:
                 if 0x40 <= ch[0] <= 0x7E:
                     break
             code = seq.decode("latin1", "ignore")
-            if code == "A":
+            if code in ("A", "Z"):
                 return ("UP", "")
             if code == "B":
                 return ("DOWN", "")
-            if code == "Z":
-                return ("UP", "")
         return ("ESC", "")
     if b in (b"\r", b"\n"):
         return ("ENTER", "")
-    if b in (b"\x03", b"\x04"):
+    if b == b"\x03":
         return ("QUIT", "")
+    if b == b"\x04":
+        return ("PGDN", "")
+    if b == b"\x15":
+        return ("PGUP", "")
     if b == b"\t":
         return ("DOWN", "")
     if b in (b"\x7f", b"\x08"):
         return ("BACKSPACE", "")
-    if b == b"\x15":
-        return ("CLEAR", "")
-    if b == b"\x04":
-        return ("PGDN", "")
     if b in (b"\x0e", b"\x0a"):
         return ("DOWN", "")
     if b in (b"\x10", b"\x0b"):
@@ -253,8 +313,8 @@ def build_right_rows(p: dict, chap_idx: int, query: str, rw: int) -> List[str]:
         return f"{bg(p['mantle'])}{fg(p[col_key])}{BOLD}{t}{' ' * max(0, rw - len(t))}{RESET}"
 
     def fmt_item(k: str, d: str) -> str:
-        ks = f"  {k:<23}"[:25]
-        ds = f" {d}"[: max(8, rw - 25 - 1)]
+        ks = f"  {k:<25}"[:27]
+        ds = f" {d}"[: max(8, rw - 27 - 1)]
         pad = max(0, rw - len(ks) - len(ds))
         return f"{bg(p['mantle'])}{fg(p['blue'])}{BOLD}{ks}{RESET}{bg(p['mantle'])}{fg(p['text'])}{ds}{' ' * pad}{RESET}"
 
@@ -299,7 +359,7 @@ def main() -> int:
             for s_hdr, _, items in secs:
                 print(f"  [{s_hdr}]")
                 for k, d in items:
-                    print(f"    {k:<24} {d}")
+                    print(f"    {k:<26} {d}")
         return 0
 
     old_attr = termios.tcgetattr(tty_fd)
@@ -316,11 +376,15 @@ def main() -> int:
         while True:
             p = load_palette()
             bfg = p.get("badge_fg", p["crust"])
-            cols, rows = shutil.get_terminal_size((98, 23))
-            W = min(cols, 102)
-            LW = 24
+            try:
+                ts = os.get_terminal_size(tty_fd)
+                cols, rows = ts.columns, ts.lines
+            except OSError:
+                cols, rows = shutil.get_terminal_size((102, 25))
+            W = min(cols, 118)
+            LW = 23
             RW = W - LW
-            body_h = max(8, rows - 2)
+            body_h = max(10, rows - 2)
 
             out = ["\x1b[H"]
 
@@ -340,7 +404,7 @@ def main() -> int:
             else:
                 badge = " MANUAL "
                 title = f"  {CHAPTERS[chap][0]}"
-                r_hint = "/:Search  1-7:Chapter  q:Close "
+                r_hint = "/:Search  1-9:Chapter  q:Close "
                 pad = max(1, W - len(badge) - len(title) - len(r_hint))
                 out.append(
                     f"{bg(p['primary'])}{fg(bfg)}{BOLD}{badge}{RESET}"
@@ -354,7 +418,6 @@ def main() -> int:
 
             # Band 2: Left Chapters + Right Detail
             for r_i in range(body_h):
-                # Left cell
                 if r_i == 0 or r_i > len(CHAPTERS):
                     l_cell = f"{bg(p['deep'])}{' ' * LW}{RESET}"
                 else:
@@ -367,7 +430,6 @@ def main() -> int:
                     l_fg = p["text"] if is_sel else p["subtext0"]
                     l_cell = f"{bg(l_bg)}{bar}{fg(l_fg)}{BOLD if is_sel else ''}{lbl}{' ' * l_pad}{RESET}"
 
-                # Right cell
                 d_idx = scroll + r_i
                 if d_idx < len(right_rows) and right_rows[d_idx] != "":
                     r_cell = right_rows[d_idx]
@@ -377,7 +439,7 @@ def main() -> int:
                 out.append(l_cell + r_cell + "\r\n")
 
             # Band 3: Footer
-            ftr_l = "  j/k:Chapter   J/K:Scroll Detail   /:Search"
+            ftr_l = "  j/k:Chapter   J/K or ^D/^U:Scroll Detail   /:Search All"
             ftr_r = "q/Esc Close  "
             fgap = max(1, W - len(ftr_l) - len(ftr_r))
             out.append(
@@ -400,7 +462,7 @@ def main() -> int:
                         scroll = 0
                     else:
                         searching = False
-                elif kind == "CLEAR":
+                elif kind == "PGUP":
                     query = ""
                     scroll = 0
                 elif kind == "CHAR":
@@ -417,14 +479,14 @@ def main() -> int:
                     query = ""
                     chap = (chap - 1) % len(CHAPTERS)
                     scroll = 0
-                elif kind == "CHAR" and ch == "J":
-                    scroll += 3
-                elif kind == "CHAR" and ch == "K":
-                    scroll = max(0, scroll - 3)
+                elif kind == "PGDN" or (kind == "CHAR" and ch == "J"):
+                    scroll += 4
+                elif kind == "PGUP" or (kind == "CHAR" and ch == "K"):
+                    scroll = max(0, scroll - 4)
                 elif kind == "CHAR" and ch == "/":
                     searching = True
                     scroll = 0
-                elif kind == "CHAR" and ch in "1234567":
+                elif kind == "CHAR" and ch in "123456789":
                     idx = int(ch) - 1
                     if idx < len(CHAPTERS):
                         query = ""

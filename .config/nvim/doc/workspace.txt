@@ -1,107 +1,146 @@
-*workspace.txt*   Custom Native Workspace Manual (Ghostty + Tmux + Neovim 0.13)
+*workspace.txt*   Noah's Unified Ghostty + Tmux + Neovim 0.13 Workspace Manual
 
 ==============================================================================
-1. OVERVIEW                                                 *workspace* *dotfiles*
+CONTENTS                                                          *workspace*
 
-Zero-UI-plugin native workspace across Ghostty, Tmux, Hop, and Neovim 0.13.
-Press `<Space>?` in Neovim, `Ctrl-a ?` in Tmux, or run `keys` in Zsh anytime
-to open the interactive live-searchable Cheatsheet popup.
+  1. Themes & Synchronized Opacity ........................ |workspace-themes|
+  2. Tmux, Hop Switcher, Ghostty & CLI ..................... |workspace-tmux|
+  3. Windows, Splits & Tabs ............................... |workspace-splits|
+  4. Buffers, D2 Dashboard & Command Rail ................ |workspace-buffers|
+  5. Picker & Search (`1:V3`) ............................. |workspace-picker|
+  6. File Explorer (`2:V3`) & Image Viewer (`V4`) ........ |workspace-explorer|
+  7. LSP, Diagnostics, Completion & Toolchain ............... |workspace-lsp|
+  8. Text Editing, Jump, Comments, Surround & AST .......... |workspace-edit|
+  9. Git, Lazygit, M1 Markdown Preview & Obsidian ........... |workspace-git|
 
-==============================================================================
-2. THEMES & SYNCHRONIZED OPACITY                       *workspace-themes* *opacity*
-
-Single source of truth: `~/.config/themes/palettes.json` (22 grouped palettes:
-13 Dark + 9 Light across Apple, Gruvbox, Everforest, Rose Pine, Nord, Ink &
-Paper, Midnight, and Carbon & Studio).
-
-Neovim:
-  `<Space>ut` or `:Theme [name]`    Dual-column (DARK | LIGHT) live switcher.
-                                  `^J/^K` previews in column; `Tab` switches
-                                  Dark/Light column; `Ctrl-o` cycles opacity.
-  `<Space>uo` or `:Opacity [pct]`   Synchronized frosted-glass opacity picker
-                                  (`100`, `94`, `88`, `85`, `78`, `70`, `toggle`).
-
-Tmux & Shell:
-  `Ctrl-a u`                        Open live dual-column Theme popup in Tmux.
-  `Ctrl-a O`                        Open live Opacity popup in Tmux.
-  `theme [name|--list]`             Interactive TUI or direct CLI switch.
-  `opacity [pct|toggle]`            Interactive TUI or direct CLI opacity set.
-  `Cmd+Shift+U` (Ghostty)           Toggle Ghostty window transparency on/off.
+  Interactive H4 Dual-Column Manual:
+    - Neovim : `<Space>?` or `:Manual` (or `?` on Dashboard)
+    - Tmux   : `Ctrl-a ?`
+    - Shell  : `keys` or `manual`
 
 ==============================================================================
-3. PICKER, EXPLORER & NAVIGATION                              *workspace-picker*
+1. THEMES & SYNCHRONIZED OPACITY                            *workspace-themes*
 
-Picker (`1:V3` Compact Spotlight + On-Demand Preview):
-  `<Space><Space>` / `<Space>ff`      Find files (`Tab` toggles Treesitter preview)
-  `<Space>fg` / `<Space>/`            Live ripgrep search (`Tab` toggles preview)
-  `<Space>fw`                       Grep word or visual selection
-  `<Space>fb` / `<Space>fr`           Open buffers (`fb`) / Recent files (`fr`)
-  `<Space>fd` / `<Space>fs`           Workspace diagnostics / Document symbols
-  `<Space>fk` / `<Space>fh`           Search keymaps / Search `:help` tags
-
-Explorer (`2:V3` Centered Dual-Column Directory Card):
-  `<Space>e` / `-`                    Toggle directory card (`-` reveals current)
-  `j/k` or `Ctrl-j/k`                 Move down / up
-  `h/l` or `Ctrl-h/l` or `Enter`      Parent directory / Enter dir or open file
-  `a` / `r` / `d`                     Create (`dir/` or file), Rename, Move to Trash
-  `H` / `R`                           Toggle dotfiles (`H`) / Refresh (`R`)
-  `v` / `s` / `y` / `Y`               Open vsplit, split, copy rel/abs path
-
-Jump & Buffers:
-  `s` + `<2 chars>`                   2-character screen jump with square badges
-  `<Space>;` / `:Dashboard`           Open V3 minimalist dashboard
-  `Shift-h` / `Shift-l` / `<Space>bd` Prev buffer / Next buffer / Delete buffer
+  `<Space>ut` / `<Space>fc` / `:Theme`  Dual-column (Dark | Light) theme UI
+  `u` (on Dashboard)                Open Theme Switcher from Dashboard
+  `Tab` / `Shift-Tab` / `h` / `l`         Switch Dark / Light column in Theme UI
+  `Ctrl-o` / `Ctrl-u` (in Theme UI)   Cycle glass opacity / Clear search
+  `<Space>uo` / `:Opacity`            Dedicated synchronized opacity picker
+  `Ctrl-a u` / `Ctrl-a O`             Tmux Theme popup (`u`) / Opacity popup (`O`)
+  `Cmd+Shift+U` / `Cmd+Shift+,`       Ghostty toggle opacity / reload config
+  `theme [name|--list]`             CLI Theme TUI, direct switch, or list 22
+  `opacity [85|100|toggle]`         CLI Opacity TUI or set glass percentage
 
 ==============================================================================
-4. LSP, COMPLETION & FORMATTING                                  *workspace-lsp*
+2. TMUX, HOP SWITCHER, GHOSTTY & CLI                          *workspace-tmux*
 
-  `gd` / `gr` / `gI` / `gy`           Definition, References, Implementation, Type
-  `K`                               Hover card (press `K` twice to focus card)
-  `gK` / `Ctrl-k` (Insert)          Signature help card
-  `<Space>ca` / `<Space>cr`           Code Action picker / 3-band Rename modal
-  `<Space>cd` / `]d` / `[d`           Line diagnostics card / Next & prev diag
-  `<Space>cf` / `<Space>uf`           Format buffer / Toggle format-on-save
-  `<Space>uh`                       Toggle LSP inlay hints
-  `<Space>lt` / `:Tools`              Toolchain health card (24 LSPs & CLI tools)
+  `Cmd+J` / `Cmd+K` / `Ctrl-a T`      Open Hop session & zoxide switcher
+  `hop` / `t` (Shell CLI)             Launch Hop from zsh (`^a` all, `^t` tmux,
+                                    `^x` zoxide, `^f` dirs, `^d` kill session)
+  `Ctrl-h / j / k / l` / `Ctrl-\`     Seamless Neovim split <-> Tmux pane move
+  `Ctrl-a |` / `Ctrl-a -`             Split Tmux pane right (`|`) or below (`-`)
+  `Ctrl-a c` / `Ctrl-a x`             New Tmux tab / Kill active pane
+  `Ctrl-a Ctrl-p` / `Ctrl-n` / `1..9` Prev / next Tmux tab / Jump to tab 1..9
+  `Ctrl-a H / J / K / L`              Resize Tmux pane Left / Down / Up / Right
+  `Ctrl-a m` / `Ctrl-a z`             Toggle Tmux pane zoom
+  `Ctrl-a ,` / Double-Click Tab       Open 3-band Rename Tab modal
+  `Ctrl-a $` / Double-Click Right     Open 3-band Rename Session modal
+  `Mouse Drag` / `Ctrl-a [`           OSC 52 copy / Vi copy mode (`v`, `^v`, `y`)
+  `Ctrl-a r` / `Ctrl-a d` / `Ctrl-a ?` Reload config / Detach / Open H4 Manual
+  `Shift+Enter`                     Ghostty soft newline (`ESC` + `CR`)
+  `ta` / `tat` / `tl` / `tn` / `tnn` / `tk` CLI Tmux attach, list, new, kill-server
+  `keys` / `manual` / `lg`            CLI open H4 Manual / Launch Lazygit
+
+==============================================================================
+3. WINDOWS, SPLITS & TABS                                   *workspace-splits*
+
+  `<Space>|` / `<Space>\` / `<Space>sv` Split window right (`w|`, `wv`, `Ctrl-w v`)
+  `<Space>-` / `<Space>sh`            Split window below (`w-`, `ws`, `Ctrl-w s`)
+  `<Space>ww`                       Jump to previous / other window
+  `<Space>wd` / `<Space>wx` / `<Space>sx` Close active split window (`Ctrl-w c`)
+  `<Space>wm` / `<Space>sm`           Toggle maximize / zoom on active split
+  `<Space>w=` / `<Space>se`           Equalize all split sizes (`Ctrl-w =`)
+  `Alt-Arrows` / `Ctrl-Arrows`        Resize active split height / width
+  `<Space><Tab><Tab>` / `d`           New Neovim tab / Close current tab
+  `<Space><Tab>]` / `[` / `f` / `l`     Next / prev / first / last Neovim tab
+
+==============================================================================
+4. BUFFERS, D2 DASHBOARD & COMMAND RAIL                    *workspace-buffers*
+
+  `Shift-h` / `Shift-l` / `[b` / `]b`   Previous / next open buffer (`[B` / `]B`)
+  `<Space>bb` / `<Space>bd`           Alternate buffer / Smart delete buffer
+  `<Space>fn` / `Ctrl-s`              New empty buffer / Save file (all modes)
+  `<Space>;` / `:Dashboard`           Open frameless D2 Dashboard (`f`, `r`, `g`,
+                                    `e`, `o`, `u`, `c`, `?`, `n`, `t`, `q`)
+  `:` / `/` / `?` / `=`                 In-place 7:V7 bottom command/search rail
+  `Tab` / `S-Tab` / `Ctrl-j` / `Ctrl-k` Cycle upward wildmenu completion in `:`
+  `<Space>?` / `:Manual`              Open interactive H4 Workspace Manual
+
+==============================================================================
+5. PICKER & SEARCH (`1:V3`)                                 *workspace-picker*
+
+  `<Space><Space>` / `<Space>ff`      Find workspace files (`Alt-h`/`^o` dotfiles)
+  `<Space>fg` / `<Space>ft` / `<Space>/` Live ripgrep search across workspace
+  `<Space>fw` (Normal / Visual)       Grep word under cursor or visual selection
+  `<Space>fb` / `<Space>fr`           Open buffers (`^d` closes) / Recent files
+  `<Space>fd` / `<Space>xX` / `<Space>xx` Workspace diagnostics / Buffer diagnostics
+  `<Space>fs` / `<Space>fS`           LSP document symbols picker
+  `<Space>fk` / `<Space>fC` / `<Space>fh` Keymaps (Enter runs), :Commands, :help
+  `Tab` / `Ctrl-d` / `Ctrl-u`         Toggle & scroll preview (code + Kitty image)
+
+==============================================================================
+6. FILE EXPLORER (`2:V3`) & IMAGE VIEWER (`V4`)           *workspace-explorer*
+
+  `<Space>e` / `-`                    Toggle Explorer (`-` reveals current file)
+  `j/k` (`^j/^k`) / `h/l` (`^h/^l`)   Move down/up / Parent dir & Enter/Open
+  `v` / `s` / `a` / `r` / `d`           Vsplit, Split, Create, Rename, Move Trash
+  `H` / `R` / `y` / `Y` / `q`           Dotfiles, Refresh, Copy rel/abs, Close
+
+  Image Viewer & Palette Inspector (`V4` — `.png/.jpg/.webp/.gif/.heic/…`):
+  `[` / `]` / `Left` / `Right`          Previous / next image in same directory
+  `+` / `=` / `-` / `0`                 Zoom in, zoom out, reset to auto-fit
+  `i` / `Tab`                         Toggle right-hand IMAGE INSPECTOR panel
+  `c` / `y` / `Y` / `r` / `o` / `q`       Copy 5-color hex palette, path, reload,
+                                    open in macOS Preview, or close buffer
+
+==============================================================================
+7. LSP, DIAGNOSTICS, COMPLETION & TOOLCHAIN                    *workspace-lsp*
+
+  `gd` / `gr` / `gI` / `gy` (`gt`) / `gD` Definition, Refs, Impl, Type Def, Decl
+  `K` / `gK` / `Ctrl-k` (Insert)      Hover card (2nd `K` focuses) / Signature
+  `<Space>ca` (`la`) / `<Space>cr`    Code Action (Norm/Vis) / 3-band Rename
+  `<Space>ll` / `<Space>cd`           Run CodeLens / Line diagnostics card
+  `]d` / `[d` / `]e` / `[e` / `]w` / `[w` Next/prev Diagnostic, Error, Warning
+  `]q` / `[q` (`]Q` / `[Q`)           Next/prev/last/first quickfix item
+  `Ctrl-Space` (`Ctrl-@`)             Trigger completion (`^j/^k`, `Tab`, `CR`, `^e`)
+  `<Space>cf` (`lf`) / `<Space>uf`    Format buffer/selection / Toggle autoformat
+  `<Space>uh`                       Toggle inline LSP inlay hints
+  `<Space>lt` / `<Space>lr` / `<Space>li` `:Tools` status / Restart LSP / Health
   `<Space>pu` / `<Space>ps`           `:packupdate` / `:packupdate ++offline`
 
 ==============================================================================
-5. GIT & LAZYGIT                                                 *workspace-git*
+8. TEXT EDITING, JUMP, COMMENTS, SURROUND & AST               *workspace-edit*
 
-  `<Space>gg`                       Fullscreen edge-to-edge Lazygit (`q` exits)
-  `]h` / `[h`                         Next / previous modified Git hunk
-  `<Space>hp`                       Preview hunk diff in green left-bar card
-  `<Space>hb`                       Git blame line card
-  `<Space>hr`                       Reset current hunk to HEAD
-
-==============================================================================
-6. TMUX & HOP SESSION SWITCHER                                  *workspace-tmux*
-
-  `Ctrl-h / j / k / l`              Seamless Neovim split <-> Tmux pane move
-  `Cmd+J` / `Cmd+K` / `Ctrl-a T`    Open Hop switcher (`^a` all, `^t` tmux,
-                                  `^x` zoxide, `^f` dirs, `^d` kill session)
-  `hop` / `t` (Shell CLI)           Launch Hop from terminal
-  `Ctrl-a c` / `Ctrl-a x`           New Tmux tab / Close current pane
-  `Ctrl-a |` / `Ctrl-a -`           Split pane right (`|`) or below (`-`)
-  `Ctrl-a ,` / Double-Click Tab     Open 3-band Rename Tab modal
-  `Ctrl-a $` / Double-Click Right   Open 3-band Rename Session modal
-  `Ctrl-a [` -> `v` -> `y`            Vi copy mode yank to macOS clipboard
-  `Ctrl-a ?` / `keys` (CLI)         Open searchable Cheatsheet in Tmux / Zsh
-  `Ctrl-a r` / `tk` (CLI)           Reload `tmux.conf` / Force-kill Tmux server
+  `s` + `<2 chars>`                   2-char screen jump (Normal/Visual/Op)
+  `gw` / `n` / `N` / `Esc` / `gx`       Search word, next/prev, clear hl, open URI
+  `Alt-j` / `Alt-k`                   Move line or selection down/up (N/I/V)
+  `<` / `>` (Visual)                  Indent left/right keeping visual selection
+  `[<Space>` / `]<Space>`             Add blank line above / below cursor
+  `gcc` / `gc`                        Toggle line / motion / visual comment
+  `ys` / `yss` / `cs` / `ds` / `S` / `^g s` Surround add, line, change, delete, vis
+  `Alt-e` (Insert)                  Autopairs fast-wrap expression
+  `an` / `in` / `]n` / `[n`             Treesitter AST outer/inner/next/prev node
 
 ==============================================================================
-7. BUFFERS, SPLITS & JUMP                                     *workspace-splits*
+9. GIT, LAZYGIT, M1 MARKDOWN PREVIEW & OBSIDIAN                *workspace-git*
 
-  `<Space>|` / `<Space>\` / `<Space>sv`  Split window right (also `<Space>w|`, `wv`)
-  `<Space>-` / `<Space>sh`            Split window below (also `<Space>w-`, `ws`)
-  `<Space>wd` / `<Space>sx`           Close current split window
-  `<Space>ww`                       Switch to previous window
-  `<Space>wm` / `<Space>sm`           Toggle zoom on active split
-  `<Space>w=` / `<Space>se`           Equalize all split sizes
-  `Alt-Arrows` / `Ctrl-Arrows`        Resize active split height / width
-  `Shift-h` / `Shift-l`               Previous / next buffer (`[b` / `]b`)
-  `<Space>bb` / `<Space>bd`           Alternate buffer / Smart delete buffer
-  `s` + `<2 chars>`                 2-character screen jump with square badges
-  `<Space>?` / `:Manual`              Open H4 Dual-Column Workspace Manual
+  `<Space>gg` / `lg` (CLI)            Fullscreen edge-to-edge Lazygit (`q` exits)
+  `]h` / `[h`                         Jump to next / previous modified Git hunk
+  `<Space>hp` (`ghp`)               Preview Git hunk diff in green card
+  `<Space>hb` (`ghb`)               Git blame SHA, author, date & summary card
+  `<Space>hr` (`ghr`)               Reset current Git hunk back to HEAD
+  `<Space>mp` / `:MarkdownPreview`    Toggle M1 Live Preview (default: Raw Text)
+  `<Space>mx` / `<Space>mi`           Toggle `- [ ]` checkbox / inline images
+  `<Space>co` / `:Obsidian`           Open current Markdown note in Obsidian app
 
  vim:tw=78:ts=8:ft=help:norl:

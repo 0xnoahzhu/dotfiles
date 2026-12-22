@@ -1,13 +1,11 @@
 -- =============================================================================
 -- Native H4 Dual-Column Full-Stack Workspace Manual (`<Space>?` / `:Manual`)
 -- =============================================================================
--- Design H4 (Unified with 2:V3 Dual-Column Explorer):
---   - Top Band   (Surface0): `[ MANUAL ]  <Active Chapter>     /:Search · q:Close`
---   - Left Pane  (Deep)    : Chapter list (`j/k`, `Ctrl-j/k`, `1..7` to switch)
---   - Right Pane (Mantle)  : Side-by-side Neovim, Tmux, Ghostty & Shell CLI keys
---                            (`Ctrl-d` / `Ctrl-u` or `J` / `K` scrolls long pages)
---   - Press `/` anytime to filter across all chapters simultaneously
---   - Hardware block cursor is hidden in normal navigation and restored on `/` or exit.
+-- Complete keybinding & command reference across Neovim 0.13, Tmux, Ghostty & Zsh.
+--   - Top Band   (Surface0): `[ MANUAL ]  <Active Chapter>   /:Search · 1-9 · q`
+--   - Left Pane  (Deep)    : 9 Chapters (`j/k`, `Ctrl-j/k`, `Tab`, `1..9`)
+--   - Right Pane (Mantle)  : Complete keybindings (`J/K` or `Ctrl-d/u` scrolls)
+--   - Press `/` anytime to search across every shortcut in all 9 chapters.
 
 local M = {}
 
@@ -20,71 +18,163 @@ local chapters = {
     title = "Themes & Opacity",
     sections = {
       {
-        heading = "NEOVIM",
+        heading = "NEOVIM THEME & OPACITY",
         color = "HelpSecGreen",
         items = {
-          { "<Space>ut / :Theme",    "Dual-column (Dark | Light) live theme switcher (22 palettes)" },
-          { "Tab  (in Theme UI)",    "Switch between DARK and LIGHT columns without eye flash" },
-          { "Ctrl-o (in Theme UI)",  "Cycle synchronized glass opacity presets live" },
-          { "<Space>uo / :Opacity",  "Open dedicated synchronized opacity picker (100%..70%)" },
-          { "u  (on Dashboard)",     "Launch dual-column Theme Switcher directly from Dashboard" },
+          { "<Space>ut / <Space>fc",  "Open dual-column (Dark | Light) live theme switcher (22 themes)" },
+          { ":Theme [name]",          "Open Theme Switcher UI or apply a palette directly by name" },
+          { "<Space>uo / :Opacity",   "Open synchronized frosted-glass opacity picker (100%..70%)" },
+          { "u  (on Dashboard)",      "Open dual-column Theme Switcher directly from Dashboard" },
         },
       },
       {
-        heading = "TMUX & GHOSTTY",
+        heading = "INSIDE THEME SWITCHER UI",
         color = "HelpSecYellow",
         items = {
-          { "Ctrl-a u",              "Open live dual-column Theme Switcher popup in Tmux" },
-          { "Ctrl-a O",              "Open synchronized Opacity popup in Tmux" },
-          { "Cmd+Shift+U",           "Toggle Ghostty window transparency on/off immediately" },
-          { "Cmd+Shift+,",           "Reload Ghostty configuration manually" },
+          { "Tab / Shift-Tab",        "Switch between DARK and LIGHT columns without strobe flash" },
+          { "h / l / Left / Right",   "Switch DARK / LIGHT column in Normal mode" },
+          { "Ctrl-j / Ctrl-k / j / k","Move down / up within active column with instant live preview" },
+          { "Ctrl-o",                 "Cycle synchronized glass opacity presets live inside Theme UI" },
+          { "Ctrl-u",                 "Clear fuzzy search query" },
+          { "Enter / Esc / q",        "Confirm & persist theme (Enter) or revert to previous (Esc/q)" },
         },
       },
       {
-        heading = "SHELL CLI",
+        heading = "TMUX, GHOSTTY & SHELL CLI",
         color = "HelpSecMauve",
         items = {
-          { "theme",                 "Open interactive dual-column Theme TUI in terminal" },
-          { "theme <name> / --list", "Switch directly (e.g. theme graphite / gruvbox / macos-light)" },
-          { "opacity [85|100|toggle]", "Open Opacity TUI or set synchronized glass percentage" },
+          { "Ctrl-a u",               "Open live dual-column Theme Switcher popup in Tmux" },
+          { "Ctrl-a O",               "Open synchronized Opacity popup in Tmux" },
+          { "Cmd+Shift+U",            "Ghostty: toggle background transparency on/off immediately" },
+          { "Cmd+Shift+,",            "Ghostty: reload terminal configuration" },
+          { "theme [name|--list]",    "CLI: open Theme TUI, apply palette, or list all 22 themes" },
+          { "opacity [85|100|toggle]","CLI: open Opacity TUI or set glass percentage across stack" },
         },
       },
     },
   },
   {
-    title = "Tmux & Hop",
+    title = "Tmux, Hop & CLI",
     sections = {
       {
         heading = "HOP SESSION & PROJECT SWITCHER",
         color = "HelpSecGreen",
         items = {
-          { "Cmd+J / Cmd+K",         "Open Hop session & zoxide switcher from Ghostty" },
-          { "Ctrl-a T",              "Open Hop popup from inside Tmux" },
-          { "hop / t  (Shell CLI)",  "Launch Hop directly from zsh prompt" },
-          { "^a / ^t / ^x / ^f",     "Inside Hop: All (^a), Tmux (^t), Zoxide (^x), Find dirs (^f)" },
-          { "^d  (inside Hop)",      "Kill selected Tmux session live without leaving Hop" },
+          { "Cmd+J / Cmd+K",          "Ghostty: open Hop session & zoxide switcher popup" },
+          { "Ctrl-a T",               "Tmux: open Hop switcher popup" },
+          { "hop / t  (Shell CLI)",   "CLI: launch Hop switcher from zsh" },
+          { "Ctrl-a / t / x / f",     "Inside Hop: All (^a), Tmux (^t), Zoxide (^x), Find dirs (^f)" },
+          { "Ctrl-d  (inside Hop)",   "Inside Hop: kill selected Tmux session live" },
+          { "Ctrl-j / Ctrl-k / Enter","Inside Hop: move selection down / up and switch/create session" },
         },
       },
       {
-        heading = "TMUX TABS, PANES & RENAME",
+        heading = "TMUX TABS, PANES, SPLITS & RENAME",
         color = "HelpSecYellow",
         items = {
-          { "Ctrl-h / j / k / l",    "Seamless navigation across both Neovim splits & Tmux panes" },
-          { "Ctrl-a c / Ctrl-a x",   "Create new Tmux tab (c) or close active pane (x)" },
-          { "Ctrl-a | / Ctrl-a -",   "Split pane right (|) or below (-) in current directory" },
-          { "Ctrl-a , / 2xClick Tab", "Open 3-band Rename Tab modal (empty input resets auto-name)" },
-          { "Ctrl-a $ / 2xClick Right", "Open 3-band Rename Session modal" },
-          { "Ctrl-a z",              "Toggle fullscreen zoom on current Tmux pane" },
+          { "Ctrl-h / j / k / l",     "Seamless focus move across both Neovim splits & Tmux panes" },
+          { "Ctrl-\\",                "Jump to previous active Tmux pane / Vim split" },
+          { "Ctrl-a | / Ctrl-a -",    "Split Tmux pane right (|) or below (-) in current path" },
+          { "Ctrl-a c / Ctrl-a x",    "Create new Tmux tab in current path (c) or kill active pane (x)" },
+          { "Ctrl-a Ctrl-p / Ctrl-n", "Switch to previous (Ctrl-p) or next (Ctrl-n) Tmux tab" },
+          { "Ctrl-a 1..9",            "Jump directly to Tmux tab 1..9" },
+          { "Ctrl-a H / J / K / L",   "Resize active Tmux pane Left / Down / Up / Right by 5 cells" },
+          { "Ctrl-a m / Ctrl-a z",    "Toggle fullscreen zoom on active Tmux pane" },
+          { "Ctrl-a , / 2xClick Tab", "Open 3-band Rename Tab modal (empty input restores auto-name)" },
+          { "Ctrl-a $ / 2xClick R",   "Open 3-band Rename Session modal" },
         },
       },
       {
-        heading = "COPY MODE & SERVER",
+        heading = "TMUX COPY MODE, GHOSTTY & ZSH ALIASES",
         color = "HelpSecMauve",
         items = {
-          { "Mouse Drag",            "Select text with mouse to copy directly to macOS (OSC 52)" },
-          { "Ctrl-a [ -> v -> y",    "Vi copy mode: enter ([), select (v / Ctrl-v), yank (y)" },
-          { "Ctrl-a r / tk (CLI)",   "Reload tmux.conf live (Ctrl-a r) or kill Tmux server (tk)" },
-          { "Ctrl-a ? / keys (CLI)", "Open this H4 Workspace Manual anywhere in Tmux or zsh" },
+          { "Mouse Drag",             "Select text with mouse to copy directly to macOS (OSC 52)" },
+          { "Ctrl-a [",               "Enter Vi copy mode (v:select, Ctrl-v:rect, y:yank, q:exit)" },
+          { "Ctrl-a r / Ctrl-a ?",    "Reload tmux.conf live (r) or open this H4 Manual popup (?)" },
+          { "Ctrl-a d",               "Detach from current Tmux session" },
+          { "Shift+Enter",            "Ghostty: send soft newline (ESC + CR) for multi-line prompts" },
+          { "ta / tat <name> / tl",   "CLI: attach Tmux (ta), attach named (tat), list sessions (tl)" },
+          { "tn / tnn <name> / tk",   "CLI: new session here (tn), named (tnn), kill Tmux server (tk)" },
+          { "keys / manual / lg",     "CLI: open this H4 Manual (keys/manual) or launch Lazygit (lg)" },
+        },
+      },
+    },
+  },
+  {
+    title = "Windows & Splits",
+    sections = {
+      {
+        heading = "CREATE SPLITS (WORKS ON DASHBOARD & FILES)",
+        color = "HelpSecGreen",
+        items = {
+          { "<Space>| / <Space>\\",   "Split window right (vertical split)" },
+          { "<Space>sv / w| / wv",    "Split window right (alternative chords)" },
+          { "Ctrl-w v",               "Split window right (native Vim chord)" },
+          { "<Space>-",               "Split window below (horizontal split)" },
+          { "<Space>sh / w- / ws",    "Split window below (alternative chords)" },
+          { "Ctrl-w s",               "Split window below (native Vim chord)" },
+        },
+      },
+      {
+        heading = "NAVIGATE, RESIZE, ZOOM & CLOSE SPLITS",
+        color = "HelpSecYellow",
+        items = {
+          { "Ctrl-h / j / k / l",     "Move focus left / down / up / right (crosses into Tmux panes)" },
+          { "<Space>ww",              "Jump to previous / other Neovim window (Ctrl-w p)" },
+          { "<Space>wd / wx / sx",    "Close active split window (Ctrl-w c)" },
+          { "<Space>wm / <Space>sm",  "Toggle maximize / zoom on active split window" },
+          { "<Space>w= / <Space>se",  "Equalize width and height of all splits (Ctrl-w =)" },
+          { "Alt-Up / Down / Left / R","Resize split height (+2/-2) or width (-2/+2)" },
+          { "Ctrl-Up / Down / L / R", "Resize split height (+2/-2) or width (-2/+2)" },
+        },
+      },
+      {
+        heading = "NEOVIM TABS",
+        color = "HelpSecMauve",
+        items = {
+          { "<Space><Tab><Tab>",      "Create new Neovim tab (:tabnew)" },
+          { "<Space><Tab>d",          "Close current Neovim tab (:tabclose)" },
+          { "<Space><Tab>] / [",      "Next (]) or previous ([) Neovim tab (also ]t / [t)" },
+          { "<Space><Tab>f / l",      "Jump to first (f) or last (l) Neovim tab (also [T / ]T)" },
+        },
+      },
+    },
+  },
+  {
+    title = "Buffers & Rail",
+    sections = {
+      {
+        heading = "BUFFERS & FILES",
+        color = "HelpSecGreen",
+        items = {
+          { "Shift-h / Shift-l",      "Switch to previous / next open buffer" },
+          { "[b / ]b  ([B / ]B)",     "Previous / next buffer ([B first, ]B last)" },
+          { "<Space>bb",              "Switch to alternate (last edited) buffer" },
+          { "<Space>bd",              "Smart delete buffer without collapsing window split layout" },
+          { "<Space>fn",              "Create new empty buffer (:enew)" },
+          { "Ctrl-s",                 "Save file in Normal, Insert, Visual, or Select mode" },
+          { "q  (in utility buffers)","Close help, checkhealth, qf, man, lspinfo buffers immediately" },
+        },
+      },
+      {
+        heading = "D2 DASHBOARD (`<Space>;` / `:Dashboard`)",
+        color = "HelpSecYellow",
+        items = {
+          { "<Space>; / :Dashboard",  "Open frameless D2 Dashboard from anywhere" },
+          { "f / r / g / e",          "On Dashboard: Find File (f), Recent (r), Grep (g), Explorer (e)" },
+          { "o / u / c / ?",          "On Dashboard: Obsidian (o), Theme (u), Config (c), Manual (?)" },
+          { "n / t / q",              "On Dashboard: New file (n), :Tools status (t), Quit all (q)" },
+        },
+      },
+      {
+        heading = "COMMAND RAIL (7:V7) & MANUAL",
+        color = "HelpSecMauve",
+        items = {
+          { ": / / / ? / =",          "In-place bottom command, search, or expression rail" },
+          { "Tab / Shift-Tab",        "Open & cycle upward wildmenu popup completion in `:` rail" },
+          { "Ctrl-j / Ctrl-k  (in :)", "Move down / up in `:` wildmenu completion or command history" },
+          { "<Space>? / :Manual",     "Open this H4 Dual-Column Workspace Manual (:Cheatsheet)" },
+          { ":h workspace",           "Open plain-text Vim help reference manual" },
         },
       },
     },
@@ -93,53 +183,65 @@ local chapters = {
     title = "Picker & Search",
     sections = {
       {
-        heading = "SPOTLIGHT PICKER (1:V3)",
+        heading = "SPOTLIGHT PICKER LAUNCHERS (1:V3)",
         color = "HelpSecGreen",
         items = {
-          { "<Space><Space> / ff",   "Find workspace files (compact single-column Spotlight)" },
-          { "<Space>fg / <Space>/",  "Live ripgrep text search across workspace" },
-          { "<Space>fw",             "Grep word under cursor or active visual selection" },
-          { "<Space>fb / <Space>fr", "Switch open buffers (fb) or recent files (fr)" },
-          { "<Space>fd / <Space>fs", "Workspace diagnostics (fd) or LSP document symbols (fs)" },
-          { "<Space>fk / <Space>fh", "Search all keymaps (fk) or Neovim :help pages (fh)" },
+          { "<Space><Space> / ff",    "Find workspace files" },
+          { "<Space>fg / ft / /",     "Live ripgrep full-text search across workspace" },
+          { "<Space>fw  (Norm/Vis)",  "Live ripgrep word under cursor or active visual selection" },
+          { "<Space>fb / <Space>fr",  "Switch open buffers (fb) or recent files history (fr)" },
+          { "<Space>fd / <Space>xX",  "Workspace diagnostics picker" },
+          { "<Space>xx",              "Current buffer diagnostics picker" },
+          { "<Space>fs / <Space>fS",  "LSP document symbols picker" },
+          { "<Space>fk",              "Search & execute any global or buffer-local keymap" },
+          { "<Space>fC",              "Search & execute any Neovim :Command" },
+          { "<Space>fh",              "Search Neovim :help documentation tags" },
         },
       },
       {
         heading = "INSIDE PICKER CONTROLS",
         color = "HelpSecYellow",
         items = {
-          { "Tab",                   "Toggle right-hand Treesitter code preview drawer on demand" },
-          { "Ctrl-j / Ctrl-k",       "Move selection down / up" },
-          { "Ctrl-d / Ctrl-u",       "Scroll preview drawer down / up (or clear input when closed)" },
-          { "Enter / Esc",           "Open selected item (Enter) or close picker (Esc)" },
+          { "Tab",                    "Toggle right-hand preview drawer (Treesitter code & high-res images)" },
+          { "Ctrl-j / Ctrl-k / n / p","Move selection down / up" },
+          { "Ctrl-d / Ctrl-u",        "Scroll preview drawer down / up (Ctrl-u clears input if closed)" },
+          { "Alt-h / Ctrl-o (Files)", "Toggle hidden dotfiles visibility inside Find Files" },
+          { "Ctrl-d  (in Buffers)",   "Close selected buffer directly inside <Space>fb picker" },
+          { "Enter / Esc / q",        "Open selected item (Enter) or close picker (Esc / q)" },
         },
       },
     },
   },
   {
-    title = "File Explorer",
+    title = "Explorer & Image",
     sections = {
       {
-        heading = "FLOATING DUAL-COLUMN CARD (2:V3)",
+        heading = "FLOATING DUAL-COLUMN EXPLORER (2:V3)",
         color = "HelpSecGreen",
         items = {
-          { "<Space>e",              "Toggle centered dual-column Miller directory card" },
-          { "-",                     "Open Explorer revealing the current buffer's file" },
-          { "j / k  or  Ctrl-j / k", "Move down / up (focus stays locked inside Explorer)" },
-          { "l / Enter / Ctrl-l",    "Enter directory or open file (auto-closes card)" },
-          { "h / BS / - / Ctrl-h",   "Go up to parent directory" },
+          { "<Space>e",               "Toggle centered dual-column Miller directory card" },
+          { "-",                      "Open Explorer revealing the current buffer's file" },
+          { "j / k  or  Ctrl-j / k",  "Move selection down / up (focus locked inside card)" },
+          { "l / Enter / Right / ^l", "Enter directory or open file in editor" },
+          { "h / BS / - / Left / ^h", "Step up to parent directory" },
+          { "v / s",                  "Open selected file in vertical split (v) or horizontal split (s)" },
+          { "a / r / d",              "Create file or folder/ (a), Rename (r), Move to ~/.Trash (d)" },
+          { "H / R",                  "Toggle dotfiles visibility (H) or refresh directory & Git (R)" },
+          { "y / Y",                  "Copy relative path (y) or absolute path (Y) to clipboard" },
+          { "q / Esc",                "Close Explorer card (returns to Dashboard if launched via nvim .)" },
         },
       },
       {
-        heading = "FILE OPERATIONS",
-        color = "HelpSecYellow",
+        heading = "NATIVE KITTY IMAGE VIEWER & INSPECTOR (V4)",
+        color = "HelpSecMauve",
         items = {
-          { "a",                     "Create new file or directory (trailing / creates folder)" },
-          { "r",                     "Rename selected file or directory in 3-band modal" },
-          { "d",                     "Move selected file or directory safely to macOS ~/.Trash" },
-          { "v / s",                 "Open file in vertical split (v) or horizontal split (s)" },
-          { "H / R",                 "Toggle hidden dotfiles (H) or refresh directory & Git (R)" },
-          { "y / Y",                 "Copy relative path (y) or absolute path (Y) to clipboard" },
+          { "Open .png/.jpg/.webp/…", "Renders Retina Kitty image canvas + right-hand metadata & palette" },
+          { "[ / ] / Left / Right",   "View previous / next image file in the same directory" },
+          { "+ / = / - / 0",          "Zoom in (+/=), zoom out (-), or reset to auto-fit (0)" },
+          { "i / Tab",                "Toggle right-hand IMAGE INSPECTOR sidebar on/off" },
+          { "c",                      "Copy extracted 5 dominant #RRGGBB hex colors to clipboard" },
+          { "y / Y / r",              "Copy relative (y) or absolute (Y) path, or reload from disk (r)" },
+          { "o / gx / q",             "Open in macOS Preview (o/gx) or close image buffer (q)" },
         },
       },
     },
@@ -148,79 +250,94 @@ local chapters = {
     title = "LSP & Completion",
     sections = {
       {
-        heading = "NAVIGATION & LEFT-BAR CARDS (4:V2)",
+        heading = "LSP NAVIGATION & LEFT-BAR CARDS (4:V2)",
         color = "HelpSecGreen",
         items = {
-          { "gd / gr / gI / gy",     "Goto Definition, References, Implementation, or Type Def" },
-          { "gD",                    "Goto Declaration" },
-          { "K  (2nd K focuses)",    "Hover documentation card (press K again to scroll/copy)" },
-          { "gK / Ctrl-k (Insert)",  "Signature help card" },
-          { "<Space>ca / <Space>cr", "Code Action picker (ca) or 3-band Rename Symbol modal (cr)" },
-          { "<Space>cd / ]d / [d",   "Line diagnostics card (cd) or jump next/prev diagnostic" },
-          { "]e / [e",               "Jump directly to next / previous Error diagnostic" },
+          { "gd / gr / gI",           "Goto Definition (gd), References (gr), or Implementation (gI)" },
+          { "gy / gt / gD",           "Goto Type Definition (gy / gt) or Declaration (gD)" },
+          { "K  (2nd K focuses)",     "Hover documentation card (press K again to enter & scroll)" },
+          { "gK / Ctrl-k (Insert)",   "Signature help floating card" },
+          { "<Space>ca / <Space>la",  "Code Action picker (Normal & Visual modes)" },
+          { "<Space>cr",              "Rename Symbol in 3-band color-block input modal" },
+          { "<Space>ll",              "Run LSP CodeLens action" },
+          { "<Space>cd / Ctrl-w d",   "Show line diagnostics in left-bar card" },
+          { "]d / [d  (]D / [D)",     "Jump next / prev diagnostic (]D last, [D first)" },
+          { "]e / [e  &  ]w / [w",    "Jump next / prev Error (e) or Warning (w)" },
+          { "]q / [q  (]Q / [Q)",     "Next / prev quickfix item" },
         },
       },
       {
-        heading = "COMPLETION (3:V2+V3) & TOOLCHAIN",
+        heading = "COMPLETION (3:V2+V3), FORMAT & TOOLCHAIN",
         color = "HelpSecYellow",
         items = {
-          { "Ctrl-Space",            "Trigger LSP or buffer fuzzy completion manually" },
-          { "Ctrl-j / Ctrl-k / Tab", "Select next/prev completion item or jump snippet placeholder" },
-          { "Enter / Ctrl-e",        "Confirm selected completion (Enter) or abort menu (Ctrl-e)" },
-          { "<Space>cf / <Space>uf", "Format buffer via Conform (cf) or toggle format-on-save (uf)" },
-          { "<Space>uh",             "Toggle inline LSP inlay type hints" },
-          { "<Space>lt / :Tools",    "Inspect status of all 24 LSP servers, formatters & CLI tools" },
-          { "<Space>pu / <Space>ps", "Update headless plugins (:packupdate) or check plugin status" },
+          { "Ctrl-Space / Ctrl-@",    "Trigger LSP or buffer word completion menu in Insert mode" },
+          { "Ctrl-j / Ctrl-k",        "Next / prev completion item in popup menu" },
+          { "Tab / Shift-Tab",        "Cycle completion items or jump next/prev snippet placeholder" },
+          { "Enter / Ctrl-e",         "Confirm selected completion (Enter) or dismiss menu (Ctrl-e)" },
+          { "<Space>cf / <Space>lf",  "Format buffer or visual selection via Conform" },
+          { "<Space>uf / <Space>uh",  "Toggle format-on-save (uf) or inline LSP inlay hints (uh)" },
+          { "<Space>lt / :Tools",     "Open centered Toolchain Health card (all 24 LSPs, tools & CLIs)" },
+          { "<Space>lr / <Space>li",  "Restart active LSP (:lsp restart) or view LSP health (:checkhealth)" },
+          { "<Space>pu / <Space>ps",  "Update plugins (:packupdate) or offline status (++offline)" },
         },
       },
     },
   },
   {
-    title = "Git & Lazygit",
+    title = "Editing & Jump",
     sections = {
       {
-        heading = "FULLSCREEN LAZYGIT",
+        heading = "MOTION, JUMP & SEARCH",
         color = "HelpSecGreen",
         items = {
-          { "<Space>gg",             "Open edge-to-edge fullscreen Lazygit inside Neovim (q exits)" },
-          { "lg  (Shell CLI)",       "Launch Lazygit directly from zsh" },
+          { "s + <2 chars>",          "2-character screen jump with square target badges (Norm/Vis/Op)" },
+          { "gw  (Norm/Vis)",         "Search word under cursor without jumping away" },
+          { "n / N",                  "Next / previous search match (always consistent direction)" },
+          { "Esc  (Normal)",          "Clear active search highlights" },
+          { "gx   (Norm/Vis)",        "Open URL or file path under cursor in macOS browser/app" },
         },
       },
       {
-        heading = "NATIVE GIT HUNKS & BLAME (vim.diff)",
+        heading = "LINES, COMMENTS, SURROUND & TREESITTER",
         color = "HelpSecYellow",
         items = {
-          { "]h / [h",               "Jump to next / previous modified Git hunk in buffer" },
-          { "<Space>hp",             "Preview current Git hunk unified diff in green left-bar card" },
-          { "<Space>hb",             "Show Git blame commit SHA, author, timestamp & summary" },
-          { "<Space>hr",             "Reset current Git hunk back to HEAD" },
+          { "Alt-j / Alt-k",          "Move current line or visual block down / up (Norm/Ins/Vis)" },
+          { "< / >  (Visual)",        "Indent visual selection left / right and keep selection active" },
+          { "[<Space> / ]<Space>",    "Insert blank line above ([<Space>) or below (]<Space>) cursor" },
+          { "gcc / gc",               "Toggle line comment (gcc) or motion/visual comment (gc)" },
+          { "ys<motion><ch> / yss<ch>","Add surrounding pair around motion (ysiw\") or whole line (yss))" },
+          { "cs<old><new> / ds<ch>",  "Change surrounding pair (cs\"') or delete surrounding pair (ds\")" },
+          { "S<ch> (Vis) / ^g s (Ins)","Surround active visual selection (S) or insert surround (^g s)" },
+          { "Alt-e  (Insert)",        "Autopairs fast-wrap next expression with bracket/quote" },
+          { "an / in / ]n / [n",      "Treesitter AST: expand outer (an), inner (in), next/prev node (Vis/Op)" },
         },
       },
     },
   },
   {
-    title = "Buffers & Editor",
+    title = "Git & Markdown",
     sections = {
       {
-        heading = "BUFFERS, WINDOWS & JUMP",
+        heading = "LAZYGIT & NATIVE GIT HUNKS",
         color = "HelpSecGreen",
         items = {
-          { "s + <2 chars>",         "2-character screen jump with sharp square target badges" },
-          { "Shift-h / Shift-l",     "Switch to previous / next open buffer ([b / ]b)" },
-          { "<Space>bb / <Space>bd", "Alternate buffer (bb) or smart delete buffer (bd)" },
-          { "<Space>| / \\ / sv",    "Split Neovim window right (also <Space>w| / <Space>wv)" },
-          { "<Space>- / sh",         "Split Neovim window below (also <Space>w- / <Space>ws)" },
-          { "<Space>wd / sx / wm",   "Close split (wd/sx), switch (ww), zoom (wm), equalize (w=)" },
-          { "<Space>; / :Dashboard", "Return to V3 minimalist workspace dashboard" },
+          { "<Space>gg / lg (CLI)",   "Open edge-to-edge fullscreen Lazygit inside Neovim (q exits)" },
+          { "]h / [h",                "Jump to next / previous modified Git hunk in buffer" },
+          { "<Space>hp / <Space>ghp", "Preview current Git hunk unified diff in green left-bar card" },
+          { "<Space>hb / <Space>ghb", "Show Git blame commit SHA, author, timestamp & summary card" },
+          { "<Space>hr / <Space>ghr", "Reset current Git hunk back to HEAD" },
         },
       },
       {
-        heading = "COMMAND RAIL (7:V7) & HELP",
-        color = "HelpSecYellow",
+        heading = "M1 MARKDOWN LIVE PREVIEW & OBSIDIAN",
+        color = "HelpSecMauve",
         items = {
-          { ": / / / ?",             "In-place bottom command/search rail (Tab opens upward pum)" },
-          { "<Space>? / :Manual",    "Open this H4 Dual-Column Workspace Manual" },
-          { ":h workspace",          "Open plain Vim help reference manual" },
+          { "<Space>mp",              "Toggle M1 Markdown Live Preview on/off (opens in Raw Text by default)" },
+          { ":MarkdownPreview",       "Command alias to toggle M1 Markdown Live Preview" },
+          { "<Space>mx",              "Toggle `- [ ]` / `- [x]` task checkbox on current line" },
+          { "<Space>mi",              "Toggle inline high-res Kitty image rendering inside Markdown" },
+          { "<Space>co / :Obsidian",  "Open current Markdown note directly in Obsidian desktop app" },
+          { "o  (on Dashboard)",      "Search notes inside configured Obsidian vault" },
         },
       },
     },
@@ -336,8 +453,13 @@ local function build_detail_lines(st, right_w)
         marks[#marks + 1] = { row = #lines - 1, s = 0, e = #hdr, hl = "HelpSecGreen" }
         for _, it in ipairs(ch_matches) do
           hits = hits + 1
-          local kcol = string.format("  %-24s ", it[1])
-          local line = kcol .. it[2]
+          local kcol = string.format("  %-25s ", it[1])
+          local d_txt = it[2]
+          local max_d = math.max(18, right_w - 29)
+          if fn.strdisplaywidth(d_txt) > max_d then
+            d_txt = d_txt:sub(1, max_d - 1) .. "…"
+          end
+          local line = kcol .. d_txt
           lines[#lines + 1] = line
           marks[#marks + 1] = { row = #lines - 1, s = 2, e = #kcol, hl = "HelpKey" }
         end
@@ -360,9 +482,9 @@ local function build_detail_lines(st, right_w)
     lines[#lines + 1] = h_txt
     marks[#marks + 1] = { row = #lines - 1, s = 0, e = #h_txt, hl = sec.color or "HelpSecGreen" }
     for _, it in ipairs(sec.items) do
-      local kcol = string.format("  %-24s ", it[1])
+      local kcol = string.format("  %-25s ", it[1])
       local d_txt = it[2]
-      local max_d = math.max(18, right_w - 28)
+      local max_d = math.max(18, right_w - 29)
       if fn.strdisplaywidth(d_txt) > max_d then
         d_txt = d_txt:sub(1, max_d - 1) .. "…"
       end
@@ -378,10 +500,10 @@ function M.open(initial_chapter)
   M.apply_highlights()
 
   local origin_win = api.nvim_get_current_win()
-  local W = math.min(104, math.max(72, math.floor(vim.o.columns * 0.80)))
+  local W = math.min(118, math.max(74, math.floor(vim.o.columns * 0.86)))
   local LW = 24
   local RW = W - LW
-  local body_h = math.min(20, math.max(10, vim.o.lines - 8))
+  local body_h = math.min(24, math.max(11, vim.o.lines - 6))
   local total_h = body_h + 2
   local row = math.max(1, math.floor((vim.o.lines - total_h) * 0.45))
   local col = math.max(0, math.floor((vim.o.columns - W) / 2))
@@ -456,7 +578,7 @@ function M.open(initial_chapter)
       vim.bo[hdr_buf].modifiable = false
       api.nvim_buf_set_extmark(hdr_buf, ns, 0, 0, { end_col = #badge, hl_group = "HelpHdrBadge" })
       api.nvim_buf_set_extmark(hdr_buf, ns, 0, 0, {
-        virt_text = { { "/:Search  1-7:Chapter  q:Close  ", "HelpHdrHint" } },
+        virt_text = { { "/:Search  1-9:Chapter  q:Close  ", "HelpHdrHint" } },
         virt_text_pos = "right_align",
       })
     end
