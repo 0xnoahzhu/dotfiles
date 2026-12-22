@@ -1,13 +1,13 @@
 -- =============================================================================
--- Native V3 Minimalist 3-Band Color-Block Dashboard (Zero Logo, Responsive)
+-- Native D2 Frameless Frosted-Glass Dashboard with Hairline Dividers
 -- =============================================================================
--- Design V3:
---   - Zero ASCII/block logo; pure architectural 3-band color-block card that
---     matches Picker (1:V3), Explorer (2:V3), Hop, and Rename-Popup
---   - Band 1 (Surface0) : `[ NVIM ]  ~/GitHub/dotfiles                  0.13`
---   - Band 2 (Mantle)   : Clean interactive actions (`▌` green bar + `[ key ]`)
---   - Band 3 (Crust)    : `⚡ 5.1ms · 24/24 tools             refactor-nvim`
---   - Responsive sizing across Compact, Medium, and Fullscreen XL viewports
+-- Design D2:
+--   - Zero outer solid box (`bg = "NONE"`), fusing directly into Ghostty glass
+--   - Top Header   : `[ NVIM ]  ~/Workspace/...                         0.13.0`
+--   - Top Hairline : Subtle low-contrast `─` rule (`surface1`, `bg = "NONE"`)
+--   - Actions      : Frameless rows; only active row lights up (`▌` + `[ f ]`)
+--   - Bot Hairline : Subtle low-contrast `─` rule (`surface1`, `bg = "NONE"`)
+--   - Footer       : `⚡ 5.1ms · 24/24 tools                             main`
 --   - Scroll-locked (`topline = 1`), statusline & hardware cursor hidden while
 --     on Dashboard, restored automatically on file open / Picker / `:` cmdline.
 
@@ -132,19 +132,20 @@ function M.apply_highlights()
   local hl = function(name, val)
     api.nvim_set_hl(0, name, val)
   end
-  hl("DashHdrBg",      { fg = c.text, bg = c.surface0, bold = true })
-  hl("DashHdrVer",     { fg = c.subtext0, bg = c.surface0 })
+  hl("DashHdrBg",      { fg = c.text, bg = "NONE", bold = true })
+  hl("DashHdrVer",     { fg = c.overlay1, bg = "NONE" })
   hl("DashHdrBadge",   { fg = bfg, bg = c.primary, bold = true })
-  hl("DashBodyBg",     { fg = c.text, bg = c.mantle })
-  hl("DashSub",        { fg = c.overlay0, bg = c.mantle })
+  hl("DashRule",       { fg = c.surface1, bg = "NONE" })
+  hl("DashBodyBg",     { fg = c.subtext1, bg = "NONE" })
+  hl("DashSub",        { fg = c.overlay0, bg = "NONE" })
   hl("DashSubSel",     { fg = c.subtext0, bg = c.surface0 })
   hl("DashRowSel",     { fg = c.text, bg = c.surface0, bold = true })
   hl("DashBarGreen",   { fg = c.green, bg = c.surface0, bold = true })
-  hl("DashKey",        { fg = c.subtext1, bg = c.surface0, bold = true })
+  hl("DashKey",        { fg = c.subtext0, bg = "NONE", bold = true })
   hl("DashKeySel",     { fg = bfg, bg = c.green, bold = true })
-  hl("DashFtrBg",      { fg = c.overlay1, bg = c.crust })
-  hl("DashFtrBolt",    { fg = c.yellow, bg = c.crust, bold = true })
-  hl("DashFtrBranch",  { fg = c.mauve, bg = c.crust })
+  hl("DashFtrBg",      { fg = c.overlay1, bg = "NONE" })
+  hl("DashFtrBolt",    { fg = c.yellow, bg = "NONE", bold = true })
+  hl("DashFtrBranch",  { fg = c.mauve, bg = "NONE" })
   hl("DashHideCursor", { blend = 100, nocombine = true })
 end
 
@@ -289,7 +290,7 @@ function M.render()
     local a_idx = row_to_act[r]
 
     if r == 1 then
-      -- Band 1: Header (Surface0)
+      -- Frameless Header
       base_hl = "DashHdrBg"
       local badge = spec.tier == "xl" and "  NVIM  " or " NVIM "
       local title = "  " .. cwd_short
@@ -298,8 +299,12 @@ function M.render()
       card_txt = badge .. title .. string.rep(" ", gap) .. right
       spans[#spans + 1] = { c0, c0 + #badge, "DashHdrBadge" }
       spans[#spans + 1] = { c0 + #card_txt - #right, c0 + #card_txt, "DashHdrVer" }
+    elseif r == 2 or r == TOTAL_H - 1 then
+      -- Subtle Low-Contrast Hairline Divider (`D2`)
+      base_hl = "DashRule"
+      card_txt = string.rep("─", W)
     elseif a_idx then
-      -- Band 2: Interactive Action Row (Mantle / Surface0 when selected)
+      -- Interactive Action Row (Transparent when unselected, Surface0 strip when selected)
       local act = actions[a_idx]
       local is_sel = (a_idx == state.sel)
       if is_sel then
@@ -329,7 +334,7 @@ function M.render()
       local dyn_ic_hl = "DashActIcon" .. a_idx .. (is_sel and "Sel" or "")
       api.nvim_set_hl(0, dyn_ic_hl, {
         fg = ic_hl_def.fg,
-        bg = is_sel and tonumber(theme.palette.surface0:sub(2), 16) or tonumber(theme.palette.mantle:sub(2), 16),
+        bg = is_sel and tonumber(theme.palette.surface0:sub(2), 16) or "NONE",
       })
       spans[#spans + 1] = { ic_s, ic_s + #act.icon, dyn_ic_hl }
 
@@ -340,7 +345,7 @@ function M.render()
       end
       spans[#spans + 1] = { key_s, key_s + #key_tile, is_sel and "DashKeySel" or "DashKey" }
     elseif r == TOTAL_H then
-      -- Band 3: Telemetry & Git Branch Footer (Crust)
+      -- Frameless Telemetry & Git Branch Footer
       base_hl = "DashFtrBg"
       local pad_s = string.rep(" ", spec.pad_x)
       local left_f = string.format("%s⚡ %s  ·  %d/%d tools", pad_s, ms_str, ready, total)
@@ -355,13 +360,15 @@ function M.render()
         spans[#spans + 1] = { c0 + #card_txt - #right_f, c0 + #card_txt, "DashFtrBranch" }
       end
     else
-      card_txt = string.rep(" ", W)
+      card_txt = ""
     end
 
-    lines[#lines + 1] = margin .. card_txt
-    marks[#marks + 1] = { row0, c0, c0 + #card_txt, base_hl, 100 }
-    for _, sp in ipairs(spans) do
-      marks[#marks + 1] = { row0, sp[1], sp[2], sp[3], 150 }
+    lines[#lines + 1] = card_txt ~= "" and (margin .. card_txt) or ""
+    if card_txt ~= "" then
+      marks[#marks + 1] = { row0, c0, c0 + #card_txt, base_hl, 100 }
+      for _, sp in ipairs(spans) do
+        marks[#marks + 1] = { row0, sp[1], sp[2], sp[3], 150 }
+      end
     end
   end
 
@@ -619,7 +626,12 @@ function M.setup()
             M.render()
           end
         end)
-      elseif not is_float and vim.bo[cur_buf].filetype ~= "dashboard" then
+      elseif
+        not is_float
+        and vim.bo[cur_buf].filetype ~= "dashboard"
+        and vim.bo[cur_buf].filetype ~= "explorer_backdrop"
+        and vim.bo[cur_buf].filetype ~= "image"
+      then
         restore_cursor()
         restore_editor_chrome(cur_win)
       end

@@ -14,10 +14,13 @@ for _, plugin in ipairs({
   "gzip",
   "netrw",
   "netrwPlugin",
+  "nvim_dir_plugin",
+  "nvim_zip_plugin",
   "tar",
   "tarPlugin",
   "tohtml",
   "tutor",
+  "tutor_mode_plugin",
   "zip",
   "zipPlugin",
 }) do
