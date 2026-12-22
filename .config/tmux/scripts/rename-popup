@@ -1,0 +1,502 @@
+#!/usr/bin/env python3
+"""
+rename-popup — Frameless Noir 3-band color-block modal (flat square style).
+Designed for `tmux display-popup -b none -w 48 -h 3`.
+Features:
+  - Zero ASCII wireframe borders; 3 solid surface-stepped bands (Surface0 / Crust / Surface0)
+  - Initial select-all highlight: start typing to replace immediately, or press arrows to edit in place
+  - Empty input previews automatic directory name in ghost text
+"""
+
+import fcntl
+import os
+import select
+import shutil
+import signal
+import struct
+import subprocess
+import sys
+import termios
+import tty
+import unicodedata
+from typing import Optional, Tuple
+
+HOME = os.path.expanduser("~")
+for extra_dir in ("/opt/homebrew/bin", "/usr/local/bin"):
+    if os.path.isdir(extra_dir) and extra_dir not in os.environ.get("PATH", "").split(os.pathsep):
+        os.environ["PATH"] = extra_dir + os.pathsep + os.environ.get("PATH", "")
+
+# Dynamic Theme Loader (Reads `~/.config/themes/palettes.json` + `current`)
+def _load_theme_ansi():
+    import json
+    p = {
+        "crust": "#141413", "text": "#e5e5e3", "subtext1": "#c4c3bf",
+        "subtext0": "#a3a29e", "overlay0": "#6e6d6a", "green": "#98be8c",
+        "blue": "#82a4c2", "mauve": "#c497b8", "red": "#d07c7c",
+        "surface0": "#2b2a29", "surface1": "#3a3937", "primary": "#8c8c8c",
+    }
+    try:
+        tdir = os.path.join(HOME, ".config", "themes")
+        with open(os.path.join(tdir, "palettes.json"), encoding="utf-8") as f:
+            cat = json.load(f)
+        cur = cat.get("default", "graphite")
+        cpath = os.path.join(tdir, "current")
+        if os.path.isfile(cpath):
+            val = open(cpath, encoding="utf-8").read().strip()
+            if val in cat.get("themes", {}):
+                cur = val
+        p.update(cat["themes"][cur])
+    except Exception:
+        pass
+
+    def _fg(h):
+        h = h.lstrip("#")
+        return f"\x1b[38;2;{int(h[0:2],16)};{int(h[2:4],16)};{int(h[4:6],16)}m"
+
+    def _bg(h):
+        h = h.lstrip("#")
+        return f"\x1b[48;2;{int(h[0:2],16)};{int(h[2:4],16)};{int(h[4:6],16)}m"
+
+    return (
+        _fg(p.get("badge_fg", p["crust"])), _fg(p["text"]), _fg(p["subtext1"]), _fg(p["subtext0"]),
+        _fg(p["overlay0"]), _fg(p["green"]), _fg(p["blue"]), _fg(p["mauve"]), _fg(p["red"]),
+        _bg(p["crust"]), _bg(p["surface0"]), _bg(p["surface1"]), _bg(p["green"]), _bg(p["primary"]),
+    )
+
+
+RESET = "\x1b[0m"
+BOLD = "\x1b[1m"
+(
+    FG_CRUST, FG_TEXT, FG_SUB, FG_MUTED, FG_GHOST, FG_GREEN, FG_BLUE, FG_MAUVE, FG_RED,
+    BG_CRUST, BG_SURFACE0, BG_SURFACE1, BG_GREEN, BG_MAUVE,
+) = _load_theme_ansi()
+
+
+def char_width(ch: str) -> int:
+    if unicodedata.combining(ch):
+        return 0
+    if unicodedata.east_asian_width(ch) in ("W", "F"):
+        return 2
+    return 1
+
+
+def str_width(s: str) -> int:
+    return sum(char_width(c) for c in s)
+
+
+def shorten_home(path: str) -> str:
+    if path == HOME:
+        return "~"
+    if path.startswith(HOME + os.sep):
+        return "~" + path[len(HOME):]
+    return path
+
+
+def truncate_left(s: str, max_w: int) -> str:
+    if str_width(s) <= max_w:
+        return s
+    if max_w <= 1:
+        return "…"
+    acc = []
+    w = 0
+    for ch in reversed(s):
+        cw = char_width(ch)
+        if w + cw > max_w - 1:
+            break
+        acc.append(ch)
+        w += cw
+    return "…" + "".join(reversed(acc))
+
+
+def truncate_right(s: str, max_w: int) -> str:
+    out = []
+    w = 0
+    for ch in s:
+        cw = char_width(ch)
+        if w + cw > max_w:
+            break
+        out.append(ch)
+        w += cw
+    return "".join(out)
+
+
+def get_tty_size(fd: int) -> Tuple[int, int]:
+    try:
+        packed = fcntl.ioctl(fd, termios.TIOCGWINSZ, b"\x00" * 8)
+        rows, cols, _, _ = struct.unpack("HHHH", packed)
+        if rows > 0 and cols > 0:
+            return rows, cols
+    except Exception:
+        pass
+    sz = shutil.get_terminal_size((48, 3))
+    return sz.lines, sz.columns
+
+
+def tmux_query(fmt: str) -> str:
+    try:
+        return subprocess.check_output(
+            ["tmux", "display-message", "-p", fmt],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).rstrip("\n")
+    except Exception:
+        return ""
+
+
+def read_csi_rest(fd: int) -> bytes:
+    out = bytearray()
+    first = os.read(fd, 1)
+    if not first:
+        return b""
+    out.extend(first)
+    if first in (b"[", b"O"):
+        while len(out) < 16 and select.select([fd], [], [], 0.02)[0]:
+            ch = os.read(fd, 1)
+            if not ch:
+                break
+            out.extend(ch)
+            if 0x40 <= ch[0] <= 0x7E:
+                break
+    return bytes(out)
+
+
+def read_event(fd: int) -> Tuple[str, str]:
+    b = os.read(fd, 1)
+    if not b:
+        return ("ESC", "")
+    if b == b"\x1b":
+        if not select.select([fd], [], [], 0.025)[0]:
+            return ("ESC", "")
+        seq = read_csi_rest(fd)
+        if seq in (b"[D", b"OD"):
+            return ("LEFT", "")
+        if seq in (b"[C", b"OC"):
+            return ("RIGHT", "")
+        if seq in (b"[H", b"[1~", b"OH"):
+            return ("HOME", "")
+        if seq in (b"[F", b"[4~", b"OF"):
+            return ("END", "")
+        if seq == b"[3~":
+            return ("DELETE", "")
+        return ("IGNORE", "")
+    if b in (b"\r", b"\n"):
+        return ("ENTER", "")
+    if b in (b"\x7f", b"\x08"):
+        return ("BACKSPACE", "")
+    if b == b"\x03":
+        return ("ESC", "")
+    if b == b"\x01":
+        return ("HOME", "")
+    if b == b"\x05":
+        return ("END", "")
+    if b == b"\x02":
+        return ("LEFT", "")
+    if b == b"\x06":
+        return ("RIGHT", "")
+    if b == b"\x04":
+        return ("DELETE", "")
+    if b == b"\x15":
+        return ("CLEAR", "")
+    if b == b"\x17":
+        return ("DEL_WORD", "")
+    if b == b"\x0b":
+        return ("KILL_END", "")
+
+    fb = b[0]
+    need = 1 if (fb & 0xE0) == 0xC0 else (2 if (fb & 0xF0) == 0xE0 else (3 if (fb & 0xF8) == 0xF0 else 0))
+    buf = bytearray(b)
+    while need > 0 and select.select([fd], [], [], 0.02)[0]:
+        chunk = os.read(fd, need)
+        if not chunk:
+            break
+        buf.extend(chunk)
+        need -= len(chunk)
+
+    ch = bytes(buf).decode("utf-8", "ignore")
+    if ch and ch.isprintable():
+        return ("TEXT", ch)
+    return ("IGNORE", "")
+
+
+def slice_visible_window(text: str, pos: int, field_cols: int) -> Tuple[str, str, str, int]:
+    n = len(text)
+    cur_ch = text[pos] if pos < n else " "
+    cur_w = char_width(cur_ch)
+    avail = max(2, field_cols)
+
+    left = pos
+    right = pos + (1 if pos < n else 0)
+    used = cur_w
+
+    while left > 0 or right < n:
+        grew = False
+        if left > 0:
+            lw = char_width(text[left - 1])
+            if used + lw <= avail:
+                left -= 1
+                used += lw
+                grew = True
+        if right < n:
+            rw = char_width(text[right])
+            if used + rw <= avail:
+                right += 1
+                used += rw
+                grew = True
+        if not grew:
+            break
+
+    before = text[left:pos]
+    after = text[pos + 1 : right] if pos < n else ""
+    pad = max(0, avail - used)
+    return before, cur_ch, after, pad
+
+
+def run_dialog(
+    badge: str,
+    title: str,
+    context: str,
+    initial: str,
+    ghost: str,
+    bg_accent: str,
+    fg_accent: str,
+    clear_label: str,
+) -> Optional[str]:
+    tty_fd = os.open("/dev/tty", os.O_RDWR)
+    old_attrs = termios.tcgetattr(tty_fd)
+    resized = [False]
+
+    def on_winch(_sig, _frm):
+        resized[0] = True
+
+    old_sig = signal.signal(signal.SIGWINCH, on_winch)
+
+    text = initial
+    pos = len(text)
+    selected_all = bool(text)
+    result: Optional[str] = None
+
+    def write_tty(s: str) -> None:
+        os.write(tty_fd, s.encode("utf-8"))
+
+    try:
+        tty.setraw(tty_fd, termios.TCSANOW)
+        write_tty("\x1b[?25l")
+
+        need_draw = True
+        while True:
+            if need_draw and not select.select([tty_fd], [], [], 0)[0]:
+                rows, cols = get_tty_size(tty_fd)
+
+                # --- Band 0: Seamless Two-Tone Square Header ---
+                badge_box = f" {badge} "
+                title_box = f" {title} "
+                left_w = str_width(badge_box) + str_width(title_box)
+                ctx_max = max(0, cols - left_w - 3)
+                ctx_disp = truncate_left(context, ctx_max) if ctx_max >= 4 else ""
+                ctx_pad = max(1, cols - left_w - str_width(ctx_disp) - 2)
+                header_line = (
+                    f"{bg_accent}{FG_CRUST}{BOLD}{badge_box}{RESET}"
+                    f"{BG_SURFACE0}{FG_TEXT}{BOLD}{title_box}{RESET}"
+                    f"{BG_SURFACE0}{' ' * ctx_pad}{FG_MUTED}{ctx_disp}  \x1b[K{RESET}"
+                )
+
+                # --- Band 1: Deep Recessed Input Well (#11111b) with Left Focus Bar ---
+                # Prefix inside input well: "▌ ❯ " = 4 cols
+                field_cols = max(6, cols - 6)
+                if not text:
+                    ph = truncate_right(ghost, field_cols)
+                    first_ch = ph[0] if ph else " "
+                    rest_ph = ph[1:] if len(ph) > 1 else ""
+                    rem_pad = max(0, field_cols - char_width(first_ch) - str_width(rest_ph))
+                    input_body = (
+                        f"{bg_accent}{FG_CRUST}{BOLD}{first_ch}{RESET}"
+                        f"{BG_CRUST}{FG_GHOST}{rest_ph}{' ' * rem_pad}"
+                    )
+                elif selected_all:
+                    disp = truncate_right(text, max(1, field_cols - 1))
+                    rem_pad = max(0, field_cols - str_width(disp) - 1)
+                    input_body = (
+                        f"{BG_SURFACE1}{FG_TEXT}{BOLD}{disp}{RESET}"
+                        f"{bg_accent}{FG_CRUST}{BOLD} {RESET}"
+                        f"{BG_CRUST}{' ' * rem_pad}"
+                    )
+                else:
+                    before, cur_ch, after, pad = slice_visible_window(text, pos, field_cols)
+                    input_body = (
+                        f"{BG_CRUST}{FG_TEXT}{BOLD}{before}"
+                        f"{bg_accent}{FG_CRUST}{BOLD}{cur_ch}{RESET}"
+                        f"{BG_CRUST}{FG_TEXT}{BOLD}{after}{' ' * pad}"
+                    )
+
+                input_line = (
+                    f"{BG_CRUST}{fg_accent}{BOLD}▌ ❯ {RESET}"
+                    f"{input_body}{BG_CRUST}  \x1b[K{RESET}"
+                )
+
+                # --- Band 2: Elevated Keycap Footer (#313244 + #45475a square keycaps) ---
+                footer_line = (
+                    f"{BG_SURFACE0}  "
+                    f"{BG_SURFACE1}{FG_GREEN}{BOLD} ↵ {RESET}{BG_SURFACE0}{FG_SUB} save   "
+                    f"{BG_SURFACE1}{FG_BLUE}{BOLD} ^U {RESET}{BG_SURFACE0}{FG_SUB} {clear_label}   "
+                    f"{BG_SURFACE1}{FG_RED}{BOLD} Esc {RESET}{BG_SURFACE0}{FG_SUB} cancel"
+                    f"\x1b[K{RESET}"
+                )
+
+                lines = [header_line, input_line, footer_line]
+                # If popup has >3 rows, fill extra rows cleanly without transparent holes
+                while len(lines) < rows:
+                    lines.insert(1, f"{BG_CRUST}\x1b[K{RESET}")
+
+                out = ["\x1b[H"]
+                for idx in range(min(rows, len(lines))):
+                    eol = "" if idx == rows - 1 else "\r\n"
+                    out.append(lines[idx] + eol)
+
+                write_tty("".join(out))
+                need_draw = False
+
+            while True:
+                if resized[0]:
+                    resized[0] = False
+                    ev, payload = ("RESIZE", "")
+                    need_draw = True
+                    break
+                rlist, _, _ = select.select([tty_fd], [], [], 0.1)
+                if rlist:
+                    ev, payload = read_event(tty_fd)
+                    need_draw = True
+                    break
+
+            if ev == "ESC":
+                result = None
+                break
+            elif ev == "ENTER":
+                result = text
+                break
+            elif ev == "LEFT":
+                if selected_all:
+                    selected_all = False
+                    pos = max(0, len(text) - 1)
+                elif pos > 0:
+                    pos -= 1
+            elif ev == "RIGHT":
+                if selected_all:
+                    selected_all = False
+                    pos = len(text)
+                elif pos < len(text):
+                    pos += 1
+            elif ev == "HOME":
+                selected_all = False
+                pos = 0
+            elif ev == "END":
+                selected_all = False
+                pos = len(text)
+            elif ev == "BACKSPACE":
+                if selected_all:
+                    text = ""
+                    pos = 0
+                    selected_all = False
+                elif pos > 0:
+                    text = text[: pos - 1] + text[pos:]
+                    pos -= 1
+            elif ev == "DELETE":
+                if selected_all:
+                    text = ""
+                    pos = 0
+                    selected_all = False
+                elif pos < len(text):
+                    text = text[:pos] + text[pos + 1 :]
+            elif ev == "CLEAR":
+                text = ""
+                pos = 0
+                selected_all = False
+            elif ev == "KILL_END":
+                selected_all = False
+                text = text[:pos]
+            elif ev == "DEL_WORD":
+                if selected_all:
+                    text = ""
+                    pos = 0
+                    selected_all = False
+                elif pos > 0:
+                    i = pos
+                    while i > 0 and text[i - 1].isspace():
+                        i -= 1
+                    while i > 0 and not text[i - 1].isspace():
+                        i -= 1
+                    text = text[:i] + text[pos:]
+                    pos = i
+            elif ev == "TEXT":
+                if selected_all:
+                    text = payload
+                    pos = len(payload)
+                    selected_all = False
+                else:
+                    text = text[:pos] + payload + text[pos:]
+                    pos += len(payload)
+    finally:
+        signal.signal(signal.SIGWINCH, old_sig)
+        try:
+            write_tty("\x1b[?25h")
+            termios.tcsetattr(tty_fd, termios.TCSADRAIN, old_attrs)
+        except Exception:
+            pass
+        os.close(tty_fd)
+
+    return result
+
+
+def main() -> int:
+    mode = sys.argv[1] if len(sys.argv) > 1 else "tab"
+
+    if mode == "session":
+        info = tmux_query("#{session_id}\t#{session_name}\t#{session_windows}")
+        parts = info.split("\t", 2)
+        sid = parts[0] if parts else ""
+        sname = parts[1] if len(parts) > 1 else ""
+        swins = parts[2] if len(parts) > 2 else "1"
+        res = run_dialog(
+            badge="\u00a0",
+            title="SESSION",
+            context=f"{swins} windows",
+            initial=sname,
+            ghost="New session name…",
+            bg_accent=BG_MAUVE,
+            fg_accent=FG_MAUVE,
+            clear_label="clear",
+        )
+        if res is not None and res.strip() and sid:
+            subprocess.run(["tmux", "rename-session", "-t", sid, "--", res.strip()], check=False)
+            subprocess.run(["tmux", "refresh-client", "-S"], stderr=subprocess.DEVNULL)
+        return 0
+
+    # Default: tab (window) rename
+    info = tmux_query("#{window_id}\t#{window_index}\t#{window_name}\t#{pane_current_path}")
+    parts = info.split("\t", 3)
+    wid = parts[0] if parts else ""
+    widx = parts[1] if len(parts) > 1 else "1"
+    wname = parts[2] if len(parts) > 2 else ""
+    wpath = parts[3] if len(parts) > 3 else ""
+    folder = os.path.basename(wpath.rstrip("/")) or "root"
+    res = run_dialog(
+        badge=f"#{widx}",
+        title="RENAME TAB",
+        context=shorten_home(wpath) if wpath else "",
+        initial=wname,
+        ghost=f"{folder}  (auto)",
+        bg_accent=BG_GREEN,
+        fg_accent=FG_GREEN,
+        clear_label="auto",
+    )
+    if res is not None and wid:
+        cleaned = res.strip()
+        if cleaned == "":
+            subprocess.run(["tmux", "set-window-option", "-t", wid, "automatic-rename", "on"], check=False)
+        else:
+            subprocess.run(["tmux", "rename-window", "-t", wid, "--", cleaned], check=False)
+        subprocess.run(["tmux", "refresh-client", "-S"], stderr=subprocess.DEVNULL)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
