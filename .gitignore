@@ -1,3 +1,15 @@
+# macOS metadata
+.DS_Store
+
+# Secrets & auth state
 secrets.zsh
 op/
-.config/tmux/plugins
+.config/1Password/
+.config/gh/
+.config/magpie/
+
+# App runtime & machine-local directories
+.config/mole/
+.config/opencode/
+.config/uv/
+.config/zed/
