@@ -1,0 +1,24 @@
+{
+  "plugins": {
+    "conform.nvim": {
+      "rev": "d016443b1275c990cb7b278777e1129ee403191f",
+      "src": "https://github.com/stevearc/conform.nvim"
+    },
+    "nvim-autopairs": {
+      "rev": "f44225babc62e66ab77e4a9ab3af5223cbe518e4",
+      "src": "https://github.com/windwp/nvim-autopairs"
+    },
+    "nvim-surround": {
+      "rev": "8b47db616ef658b8fc27e61db2896aa2f40134de",
+      "src": "https://github.com/kylechui/nvim-surround"
+    },
+    "nvim-treesitter": {
+      "rev": "7691d6af4e970f33c80369e25bd151c62b21d04d",
+      "src": "https://github.com/nvim-treesitter/nvim-treesitter"
+    },
+    "obsidian.nvim": {
+      "rev": "7d908e64923d0dfe4deb4b434860b50de40ae48d",
+      "src": "https://github.com/obsidian-nvim/obsidian.nvim"
+    }
+  }
+}
