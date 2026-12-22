@@ -280,6 +280,9 @@ function M.render_images(buf)
   end
   api.nvim_buf_clear_namespace(buf, img_ns, 0, -1)
   local img_mod = require("core.image")
+  if not img_mod.supported then
+    return
+  end
   if not M.is_enabled(buf) or not state.inline_images then
     img_mod.clear_inline_buf(buf)
     return
@@ -638,6 +641,10 @@ function M.toggle(buf)
 end
 
 function M.toggle_images(buf)
+  if not require("core.image").supported then
+    vim.notify("Inline image preview is only enabled on macOS", vim.log.levels.INFO)
+    return
+  end
   buf = (buf and buf ~= 0) and buf or api.nvim_get_current_buf()
   state.inline_images = not state.inline_images
   M.render_images(buf)

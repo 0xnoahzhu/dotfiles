@@ -86,8 +86,11 @@ local tmux_passthrough_ready = false
 local saved_guicursor = nil
 local preview_img_id = nil
 
+local sysname = (vim.uv.os_uname() or {}).sysname
+M.supported = (sysname == "Darwin") and (fn.executable("/usr/bin/sips") == 1)
+
 function M.is_image(path)
-  if not path or path == "" then
+  if not M.supported or not path or path == "" then
     return false
   end
   local ext = path:match("%.([^./]+)$")
@@ -930,6 +933,9 @@ function M.clear_inline_buf(buf)
 end
 
 function M.ensure_inline(buf, raw_path, max_cols, max_rows, on_ready)
+  if not M.supported then
+    return nil
+  end
   local path = vim.uv.fs_realpath(raw_path) or fn.fnamemodify(raw_path, ":p")
   local st = vim.uv.fs_stat(path)
   if not st or st.type ~= "file" then
@@ -998,7 +1004,7 @@ function M.clear_preview()
 end
 
 function M.render_preview(buf, win, raw_path)
-  if not api.nvim_buf_is_valid(buf) or not api.nvim_win_is_valid(win) then
+  if not M.supported or not api.nvim_buf_is_valid(buf) or not api.nvim_win_is_valid(win) then
     return
   end
   M.clear_preview()
@@ -1086,6 +1092,9 @@ function M.render_preview(buf, win, raw_path)
 end
 
 function M.setup()
+  if not M.supported then
+    return
+  end
   M.apply_highlights()
   local aug = api.nvim_create_augroup("core_image_v4", { clear = true })
 
