@@ -1,0 +1,10 @@
+dotfiles	workspace.txt	/*dotfiles*
+opacity	workspace.txt	/*opacity*
+workspace	workspace.txt	/*workspace*
+workspace-git	workspace.txt	/*workspace-git*
+workspace-lsp	workspace.txt	/*workspace-lsp*
+workspace-picker	workspace.txt	/*workspace-picker*
+workspace-splits	workspace.txt	/*workspace-splits*
+workspace-themes	workspace.txt	/*workspace-themes*
+workspace-tmux	workspace.txt	/*workspace-tmux*
+workspace.txt	workspace.txt	/*workspace.txt*
