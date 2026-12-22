@@ -42,6 +42,9 @@ function M.apply_highlights()
   hl("StlModeVisual",  { fg = bfg, bg = c.mauve, bold = true })
   hl("StlModeCommand", { fg = bfg, bg = c.peach, bold = true })
   hl("StlModeReplace", { fg = bfg, bg = c.red, bold = true })
+  hl("StlModeImage",   { fg = bfg, bg = c.sky, bold = true })
+  hl("StlMdPreview",   { fg = bfg, bg = c.green, bold = true })
+  hl("StlMdRaw",       { fg = c.subtext0, bg = c.surface0, bold = true })
   hl("StlBlock",       { fg = c.text, bg = c.surface0 })
   hl("StlBlockAlt",    { fg = c.text, bg = c.surface1, bold = true })
   hl("StlMuted",       { fg = c.overlay1, bg = canvas_bg })
@@ -56,7 +59,10 @@ function M.apply_highlights()
 end
 
 function M.render()
-  local m = mode_map[vim.api.nvim_get_mode().mode] or { "NVIM", "StlModeNormal" }
+  local is_img = (vim.bo.filetype == "image")
+  local m = is_img and { "IMAGE", "StlModeImage" }
+    or mode_map[vim.api.nvim_get_mode().mode]
+    or { "NVIM", "StlModeNormal" }
   local parts = { "%#", m[2], "# ", m[1], " " }
 
   -- File block
@@ -67,12 +73,21 @@ function M.render()
     fname = "[No Name]"
   end
   local flags = ""
-  if vim.bo.modified then
-    flags = " ●"
-  elseif vim.bo.buftype == "" and (not vim.bo.modifiable or vim.bo.readonly) then
-    flags = " "
+  if not is_img then
+    if vim.bo.modified then
+      flags = " ●"
+    elseif vim.bo.buftype == "" and (not vim.bo.modifiable or vim.bo.readonly) then
+      flags = " "
+    end
   end
   parts[#parts + 1] = "%#StlBlockAlt# " .. fname:gsub("%%", "%%%%") .. flags .. " "
+
+  if is_img and vim.b.image_summary then
+    parts[#parts + 1] = "%#StlBlock# " .. tostring(vim.b.image_summary):gsub("%%", "%%%%") .. " "
+  elseif vim.bo.filetype == "markdown" and package.loaded["core.markdown"] then
+    local md_on = package.loaded["core.markdown"].is_enabled(0)
+    parts[#parts + 1] = md_on and "%#StlMdPreview# MD:PREVIEW " or "%#StlMdRaw# MD:RAW "
+  end
 
   -- Git branch block (from native core.git)
   local head = vim.b.git_branch
@@ -118,9 +133,11 @@ function M.render()
     parts[#parts + 1] = "%#StlBlock# " .. table.concat(names, ", ") .. " "
   end
 
-  -- Line:Column square badge
+  -- Line:Column or Image Scale square badge
   if vim.bo.filetype == "dashboard" then
     parts[#parts + 1] = "%#StlPos# 0.13 "
+  elseif is_img then
+    parts[#parts + 1] = "%#StlPos# " .. (vim.b.image_scale or "100%") .. " "
   else
     parts[#parts + 1] = "%#StlPos# %l:%c "
   end

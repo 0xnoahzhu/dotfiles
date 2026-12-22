@@ -69,6 +69,9 @@ local function close_picker()
     st.timer = nil
   end
 
+  if package.loaded["core.image"] then
+    package.loaded["core.image"].clear_preview()
+  end
   vim.cmd("stopinsert")
   for _, win in ipairs({ st.input_win, st.list_win, st.prev_hdr_win, st.prev_win }) do
     if win and vim.api.nvim_win_is_valid(win) then
@@ -182,6 +185,18 @@ local function update_preview(st)
   end
 
   local target_lnum = item.lnum or 1
+  local img_mod = package.loaded["core.image"]
+  if img_mod and img_mod.is_image(fpath) then
+    st.last_preview_file = fpath
+    img_mod.render_preview(st.prev_buf, st.prev_win, fpath)
+    return
+  end
+
+  if img_mod then
+    img_mod.clear_preview()
+  end
+  vim.wo[st.prev_win].number = true
+
   if st.last_preview_file ~= fpath then
     st.last_preview_file = fpath
     vim.treesitter.stop(st.prev_buf)
@@ -259,6 +274,9 @@ local function toggle_preview_drawer(st)
     vim.wo[st.prev_win].wrap = false
     update_preview(st)
   else
+    if package.loaded["core.image"] then
+      package.loaded["core.image"].clear_preview()
+    end
     for _, w in ipairs({ st.prev_hdr_win, st.prev_win }) do
       if w and vim.api.nvim_win_is_valid(w) then
         pcall(vim.api.nvim_win_close, w, true)

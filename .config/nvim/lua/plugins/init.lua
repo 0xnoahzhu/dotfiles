@@ -27,6 +27,9 @@ return {
         "html",
         "javascript",
         "json",
+        "lua",
+        "markdown",
+        "markdown_inline",
         "proto",
         "python",
         "regex",
@@ -60,7 +63,7 @@ return {
             end
             local missing = {}
             for _, lang in ipairs(parsers) do
-              if not installed[lang] then
+              if not installed[lang] and not pcall(vim.treesitter.language.add, lang) then
                 missing[#missing + 1] = lang
               end
             end
