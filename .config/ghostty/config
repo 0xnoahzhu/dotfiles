@@ -1,18 +1,25 @@
 # title = "Ghostty 👻"
 font-family = Berkeley Mono
+font-family = "PingFang SC"
 # font-family = JetBrains Mono NL
 font-size = 14
-# theme = catppuccin-mocha
+font-codepoint-map = U+10480-U+10484=TmuxStatusIcons
 # font-thicken = true
 
-window-decoration = true
+# Unified Theme (Managed via `~/.config/themes/apply-theme` / `theme` CLI / `<Space>ut`)
+theme = active
 
-background-opacity = 0.85
-background-blur-radius = 10
+window-decoration = true
+window-padding-x = 0
+window-padding-y = 0
+window-step-resize = true
+
+background-blur-radius = 16
 unfocused-split-opacity = 0.95
 
 # macos-non-native-fullscreen = false
 macos-titlebar-style = transparent
+macos-option-as-alt = true
 
 adjust-underline-position = 9
 adjust-underline-thickness = 150%
@@ -21,5 +28,7 @@ adjust-cell-height = 38%
 
 keybind = super+j=text:\x01\x54
 keybind = super+k=text:\x01\x54
+keybind = super+shift+u=toggle_background_opacity
+keybind = super+t=ignore
 
 keybind = shift+enter=text:\x1b\r
