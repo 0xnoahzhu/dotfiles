@@ -253,9 +253,14 @@ def is_ghostty_installed() -> bool:
 
 
 def is_ghostty_running() -> bool:
+    if os.environ.get("TERM_PROGRAM") == "ghostty" or os.environ.get("GHOSTTY_RESOURCES_DIR"):
+        return True
     try:
+        # On macOS BSD pgrep excludes its own ancestor chain unless `-a` is passed,
+        # which caused Ghostty -> zsh -> nvim -> apply-theme to miss its parent Ghostty.
+        cmd = ["pgrep", "-ax", "ghostty"] if sys.platform == "darwin" else ["pgrep", "-x", "ghostty"]
         res = subprocess.run(
-            ["pgrep", "-x", "ghostty"],
+            cmd,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             timeout=1,
