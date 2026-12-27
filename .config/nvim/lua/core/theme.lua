@@ -7,10 +7,16 @@
 
 local M = {}
 
+local is_rex = (vim.env.REX_BLOCK ~= nil and vim.env.REX_BLOCK ~= "")
+  or (vim.env.REX_SERVER ~= nil and vim.env.REX_SERVER ~= "")
+  or (vim.env.TERM_PROGRAM == "rex")
+local target_name = is_rex and "rex" or "ghostty"
+
 local themes_dir = vim.fn.expand("~/.config/themes")
 local palettes_file = themes_dir .. "/palettes.json"
-local current_file = themes_dir .. "/current"
-local opacity_file = themes_dir .. "/opacity"
+local current_file = themes_dir .. (is_rex and "/rex-current" or "/current")
+local fallback_current_file = themes_dir .. "/current"
+local opacity_file = themes_dir .. (is_rex and "/rex-opacity" or "/opacity")
 local apply_script = themes_dir .. "/apply-theme"
 
 local fs_watcher = nil
@@ -104,7 +110,7 @@ local function resolve_theme_id(explicit_name)
   if explicit_name and cat.themes[explicit_name] then
     return explicit_name, cat.themes[explicit_name]
   end
-  local cur_raw = read_file_str(current_file)
+  local cur_raw = read_file_str(current_file) or read_file_str(fallback_current_file)
   local cur = cur_raw and vim.trim(cur_raw) or nil
   if cur and cat.themes[cur] then
     return cur, cat.themes[cur]
@@ -121,7 +127,31 @@ local function resolve_opacity()
       return math.max(0.40, math.min(1.00, n))
     end
   end
-  return 0.85
+  return is_rex and 0.70 or 0.85
+end
+
+local function push_ghostty_osc(c, spec)
+  if is_rex or type(vim.api.nvim_ui_send) ~= "function" or #vim.api.nvim_list_uis() == 0 then
+    return
+  end
+  local cur_bg = (spec and spec.cursor) or c.rosewater
+  local ansi = {
+    c.surface1, c.red, c.green, c.yellow, c.sapphire, c.mauve, c.teal, c.subtext1,
+    c.surface2, c.red, c.green, c.yellow, c.blue, c.pink, c.teal, c.text,
+  }
+  local seqs = {
+    "\27]10;" .. c.text .. "\7",
+    "\27]11;" .. c.base .. "\7",
+    "\27]12;" .. cur_bg .. "\7",
+  }
+  for idx, col in ipairs(ansi) do
+    seqs[#seqs + 1] = string.format("\27]4;%d;%s\7", idx - 1, col)
+  end
+  local payload = table.concat(seqs)
+  if vim.env.TMUX ~= nil and vim.env.TMUX ~= "" then
+    payload = "\27Ptmux;" .. payload:gsub("\27", "\27\27") .. "\27\\"
+  end
+  pcall(vim.api.nvim_ui_send, payload)
 end
 
 function M.apply(explicit_name, explicit_opacity)
@@ -143,6 +173,7 @@ function M.apply(explicit_name, explicit_opacity)
   M.opacity = op
 
   local c = M.palette
+  push_ghostty_osc(c, spec)
   local bfg = c.badge_fg or c.crust
   local canvas_bg = (op < 0.995) and "NONE" or c.base
   vim.cmd("highlight clear")
@@ -381,10 +412,10 @@ function M.switch_global(theme_id)
     return
   end
   M.apply(theme_id)
-  vim.system({ apply_script, theme_id }, { text = true }, function(res)
+  vim.system({ apply_script, "--target", target_name, theme_id }, { text = true }, function(res)
     vim.schedule(function()
       if res.code == 0 then
-        vim.notify("Theme: " .. cat.themes[theme_id].label .. " (" .. theme_id .. ")")
+        vim.notify("Theme [" .. target_name .. "]: " .. cat.themes[theme_id].label .. " (" .. theme_id .. ")")
       end
     end)
   end)
@@ -790,10 +821,10 @@ function M.set_opacity(val_or_str)
 
   M.apply(M.current, target)
   local arg_str = string.format("%.2f", target)
-  vim.system({ apply_script, "--opacity", arg_str }, { text = true }, function(res)
+  vim.system({ apply_script, "--target", target_name, "--opacity", arg_str }, { text = true }, function(res)
     vim.schedule(function()
       if res.code == 0 then
-        vim.notify(string.format("Synchronized opacity: %d%%", math.floor(target * 100 + 0.5)))
+        vim.notify(string.format("Synchronized opacity [%s]: %d%%", target_name, math.floor(target * 100 + 0.5)))
       end
     end)
   end)
