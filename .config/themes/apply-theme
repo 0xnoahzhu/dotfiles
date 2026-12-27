@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
 apply-theme — Unified zero-dependency live theme switcher across:
-  1. Ghostty (`~/.config/ghostty/themes/active` + AppleScript `reload_config` + OSC push)
-  2. Tmux    (`~/.config/themes/current.tmux` + `current.sh` + live `tmux source-file`)
-  3. TUIs    (`hop` & `rename-popup` read `palettes.json` + `current` dynamically)
-  4. Neovim  (`lua/core/theme.lua` watches `current` via `vim.uv.new_fs_event`)
+  1. Ghostty (optional: `~/.config/ghostty/themes/active` + AppleScript `reload_config`, only if installed)
+  2. Rex     (optional: `~/.config/themes/rex-theme` + `client.theme.import`, only if installed & running)
+  3. Tmux    (`~/.config/themes/current.tmux` + `current.sh` + live `tmux source-file`)
+  4. TUIs    (`hop` & `rename-popup` read `palettes.json` + `current` dynamically)
+  5. Neovim  (`lua/core/theme.lua` watches `current` via `vim.uv.new_fs_event`)
 """
 
 import json
@@ -16,7 +17,7 @@ import sys
 import termios
 import tty
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 HOME = Path.home()
 for extra in ("/opt/homebrew/bin", "/usr/local/bin"):
@@ -34,6 +35,7 @@ OPACITY_PATH = THEMES_DIR / "opacity"
 CURRENT_TMUX_PATH = THEMES_DIR / "current.tmux"
 CURRENT_SH_PATH = THEMES_DIR / "current.sh"
 GHOSTTY_ACTIVE_PATH = GHOSTTY_THEMES_DIR / "active"
+REX_THEME_PATH = THEMES_DIR / "rex-theme"
 
 OPACITY_PRESETS = [
     (1.00, "100%  Solid Opaque"),
@@ -207,7 +209,128 @@ def build_osc_payload(p: dict) -> bytes:
     return "".join(seqs).encode("ascii")
 
 
-def push_live_reload(p: dict) -> None:
+REX_APP_CLI = Path("/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex")
+
+
+def find_rex_cli() -> Optional[str]:
+    found = shutil.which("rex")
+    if found:
+        return found
+    if REX_APP_CLI.is_file() and os.access(REX_APP_CLI, os.X_OK):
+        return str(REX_APP_CLI)
+    return None
+
+
+def is_ghostty_installed() -> bool:
+    return (
+        Path("/Applications/Ghostty.app").exists()
+        or (HOME / "Applications" / "Ghostty.app").exists()
+        or shutil.which("ghostty") is not None
+    )
+
+
+def is_ghostty_running() -> bool:
+    try:
+        res = subprocess.run(
+            ["pgrep", "-x", "ghostty"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=1,
+        )
+        return res.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def sync_ghostty_theme(theme_id: str, p: dict, opacity: float) -> None:
+    if not is_ghostty_installed():
+        return
+    atomic_write(GHOSTTY_ACTIVE_PATH, generate_ghostty(theme_id, p, opacity))
+    # Avoid invoking Ghostty AppleScript when running inside Rex or when Ghostty isn't running,
+    # preventing focus steal or macOS app-picker dialogs if Ghostty is absent.
+    if (
+        sys.platform == "darwin"
+        and not os.environ.get("REX_BLOCK")
+        and shutil.which("osascript")
+        and is_ghostty_running()
+    ):
+        try:
+            subprocess.run(
+                [
+                    "osascript",
+                    "-e",
+                    'tell application "Ghostty" to if (count of terminals) > 0 then perform action "reload_config" on terminal 1',
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=2,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
+def generate_rex_theme(theme_id: str, p: dict) -> str:
+    ansi = build_ansi_16(p)
+    cur_bg = p.get("cursor", p["rosewater"])
+    cur_fg = p.get("cursor_text", p["crust"])
+    lines = [
+        f"# Auto-generated for Rex by apply-theme ({theme_id} — {p['label']})",
+        f"background = {p['base']}",
+        f"foreground = {p['text']}",
+        f"cursor-color = {cur_bg}",
+        f"cursor-text = {cur_fg}",
+        f"selection-background = {p['surface1']}",
+        f"selection-foreground = {p['text']}",
+    ]
+    for idx, col in enumerate(ansi):
+        lines.append(f"palette = {idx}={col}")
+    return "\n".join(lines) + "\n"
+
+
+def sync_rex_theme(theme_id: str, p: dict) -> None:
+    rex_bin = find_rex_cli()
+    if not rex_bin:
+        return
+    atomic_write(REX_THEME_PATH, generate_rex_theme(theme_id, p))
+    if sys.platform != "darwin":
+        return
+    try:
+        res = subprocess.run(
+            [rex_bin, "--autostart=false", "--timeout", "1s", "client", "ls", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+        )
+        if res.returncode != 0:
+            return
+        clients = json.loads(res.stdout).get("clients", [])
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+        return
+
+    app_clients = [
+        c["client_id"]
+        for c in clients
+        if c.get("connection_state") == "connected"
+        and c.get("info", {}).get("kind") == "app"
+        and c.get("info", {}).get("platform") == "macos"
+        and c.get("client_id")
+    ]
+    if not app_clients:
+        return
+
+    cid = app_clients[-1]
+    mode = "light" if p.get("mode", "dark") == "light" else "dark"
+    for cmd in (
+        [rex_bin, "--autostart=false", "--timeout", "1s", "-C", cid, "do", "client.appearance.switch_mode", f"mode={mode}"],
+        [rex_bin, "--autostart=false", "--timeout", "2s", "-C", cid, "do", "client.theme.import", f"path={REX_THEME_PATH}"],
+    ):
+        try:
+            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2.5)
+        except (OSError, subprocess.SubprocessError):
+            break
+
+
+def push_live_reload(theme_id: str, p: dict, opacity: float) -> None:
     payload = build_osc_payload(p)
     written_ttys = set()
 
@@ -234,16 +357,8 @@ def push_live_reload(p: dict) -> None:
                 subprocess.run(["tmux", "source-file", str(TMUX_CONF)], stderr=subprocess.DEVNULL)
                 subprocess.run(["tmux", "refresh-client", "-S"], stderr=subprocess.DEVNULL)
 
-    if sys.platform == "darwin" and shutil.which("osascript"):
-        subprocess.run(
-            [
-                "osascript",
-                "-e",
-                'if application "Ghostty" is running then tell application "Ghostty" to if (count of terminals) > 0 then perform action "reload_config" on terminal 1',
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+    sync_ghostty_theme(theme_id, p, opacity)
+    sync_rex_theme(theme_id, p)
 
     if not os.environ.get("TMUX") and not written_ttys:
         try:
@@ -263,12 +378,11 @@ def apply_theme(theme_id: str, quiet: bool = False, opacity_override: float = -1
         return 1
     opacity = opacity_override if opacity_override >= 0.0 else get_opacity()
     p = themes[theme_id]
-    atomic_write(GHOSTTY_ACTIVE_PATH, generate_ghostty(theme_id, p, opacity))
     atomic_write(CURRENT_TMUX_PATH, generate_tmux(theme_id, p))
     atomic_write(CURRENT_SH_PATH, generate_sh(theme_id, p))
     atomic_write(OPACITY_PATH, f"{opacity:.2f}\n")
     atomic_write(CURRENT_PATH, theme_id + "\n")
-    push_live_reload(p)
+    push_live_reload(theme_id, p, opacity)
     if not quiet:
         pct = int(round(opacity * 100))
         print(f"Applied theme: {theme_id} ({p['label']} · {pct}% opacity)")
