@@ -7,7 +7,7 @@ font-codepoint-map = U+10480-U+10484=TmuxStatusIcons
 # font-thicken = true
 
 # Unified Theme (Managed via `~/.config/themes/apply-theme` / `theme` CLI / `<Space>ut`)
-theme = active
+config-file = ?themes/active
 
 window-decoration = true
 window-padding-x = 0
