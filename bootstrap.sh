@@ -232,7 +232,7 @@ step_rex() {
   local args=()
   [[ "$DRY_RUN" -eq 1 ]] && args+=("--dry-run")
   [[ "$FORCE" -eq 1 ]] && args+=("--force")
-  "$REX_SCRIPT" "${args[@]}"
+  "$REX_SCRIPT" ${args[@]+"${args[@]}"}
 }
 
 step_check() {
