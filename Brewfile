@@ -1,3 +1,4 @@
+# Core CLI & Shell
 brew "atuin"
 brew "fd"
 brew "git"
@@ -5,6 +6,17 @@ brew "lazygit"
 brew "neovim"
 brew "ripgrep"
 brew "starship"
+brew "tmux"
 brew "tree-sitter-cli"
 brew "uv"
 brew "zoxide"
+
+# Neovim Native LSP & Formatters (zero-Mason toolchain)
+brew "buf"
+brew "gofumpt"
+brew "gopls"
+brew "lua-language-server"
+brew "marksman"
+brew "ruff"
+brew "shfmt"
+brew "stylua"
